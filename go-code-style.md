@@ -191,7 +191,7 @@ package buf
 - `ORG-05 MUST` 同一接收者的方法连续排列；相关声明可分组，无关声明不得混组。
 - `ORG-06 SHOULD` 方法顺序与接口声明顺序一致。`slog.Handler` 固定：`Enabled` → `Handle` → `WithAttrs` → `WithGroup`，然后是私有辅助方法。
 - `ORG-07 SHOULD` 能写成方法就写成方法。包级函数只用于极少数跨类型复用、且没有业务逻辑的纯工具。不用 `buildXxx` / `emptyXxx` 转发一层赋值。
-- `ORG-08 MUST NOT` 仅为减少行数抽取只赋值的 `buildXxx`；抽取应对应独立概念。入口里能看完的拼装、映射、环境分支写在调用点。
+- `ORG-08 MUST NOT` 抽取没有独立概念的方法或函数。只为减少行数、凑层次或预留复用而拆出的只赋值、只转发、只改名的包装没有价值；调用点能看完的拼装、映射、环境分支写在原地。抽出来必须对应独立概念、不变量或真实复用。
 - `ORG-09 MUST` 同一类结构体字段顺序保持一致：标识、分类与状态、核心数据、附属信息、时间。包装/装饰类型：下游（`next`）→ 配置 → 运行时状态。`xxxConfig` 按生效顺序排列。方法参数按核心优先级排列。
 - `ORG-10 SHOULD` 包装/装饰类型：`next == nil` 视为程序员错误，可 panic；功能关闭时直接返回 `next`，不包空壳。空的 `WithAttrs` / 空 group 名返回原值。派生用 `clone := *h` 再改 `next` 和本次变化的字段；浅拷贝共享的 slice/map/指针在构造后不得再改。热路径没有改动则传递原值，避免无谓 `Clone`。
 - `ORG-11 MUST` 方案在实现中途变化后，按当前方案回顾整条调用链，再改代码。不得只改最后一句提到的函数，留下旧方案的类型、字段、错误码、常量、注释、测试和调用方。
@@ -223,7 +223,7 @@ import (
 func truncateUTF8(value string, maxBytes int) (string, bool)
 func (h *truncateHandler) truncateAttr(attr slog.Attr) (slog.Attr, bool)
 
-// BAD: 只为少几行把入口拼装提成 buildXxx。
+// BAD: 无意义抽象。只转发一层，调用点本来就能看完。
 func buildHandler(config *handlerConfig) slog.Handler {
 	return newBaseHandler(config)
 }
