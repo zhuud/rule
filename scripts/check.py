@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""校验规则仓库：frontmatter、编号、引用、链接与行数预算。有错误时以非零状态退出。"""
+
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+REMOTE = "https://github.com/zhuud/rule/blob/master/"
+ALWAYS_MAX_LINES = 120
+RULE_MAX_LINES = 500
+SKILL_MAX_LINES = 500
+
+ID_DEF = re.compile(r"^- `([A-Z]+)-(\d+) (?:MUST|SHOULD|MAY)", re.M)
+ID_REF = re.compile(r"`([A-Z]+-\d+)`")
+LINT_TAG = re.compile(r"^- `([A-Z]+-\d+) [A-Z ]+`〔lint〕", re.M)
+LINT_ID = re.compile(r"\b([A-Z]+-\d+)\b")
+LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+
+errors = []
+warnings = []
+
+
+def parse_frontmatter(text):
+    if not text.startswith("---\n"):
+        return None
+    end = text.find("\n---\n", 4)
+    if end < 0:
+        return None
+    fields = {}
+    for line in text[4:end].splitlines():
+        key, sep, value = line.partition(":")
+        if sep:
+            fields[key.strip()] = value.strip()
+    return fields
+
+
+def check_description(path, fields):
+    description = fields.get("description", "")
+    if not description:
+        errors.append(f"{path}: 缺少 description")
+    elif "](" in description or "http" in description:
+        errors.append(f"{path}: description 不放链接")
+
+
+def strip_code(text):
+    return re.sub(r"^```.*?^```", "", text, flags=re.M | re.S)
+
+
+def check_links(path, text):
+    for target in LINK.findall(strip_code(text)):
+        if target.startswith(REMOTE):
+            if not (ROOT / target[len(REMOTE):].split("#")[0]).exists():
+                errors.append(f"{path}: 远程链接指向仓库中不存在的文件 {target}")
+        elif target.startswith(("http://", "https://", "#", "mailto:")):
+            continue
+        elif not (path.parent / target.split("#")[0]).exists():
+            errors.append(f"{path}: 相对链接不存在 {target}")
+
+
+def check_index(rules, skills):
+    entry = ROOT / "rules" / "general.mdc"
+    if not entry.exists():
+        errors.append("rules/general.mdc: 入口规则不存在")
+        return
+    targets = {(entry.parent / t).resolve() for t in LINK.findall(entry.read_text())}
+    for path in rules + skills:
+        if path != entry and path.resolve() not in targets:
+            errors.append(f"{path.relative_to(ROOT)}: 未登记到 general.mdc 模块索引")
+
+
+def check_lint_tags(rules):
+    tagged = {rule_id for path in rules for rule_id in LINT_TAG.findall(path.read_text())}
+    configured = {rule_id for path in ROOT.glob("lint/*") for rule_id in LINT_ID.findall(path.read_text())}
+    for rule_id in sorted(tagged - configured):
+        errors.append(f"{rule_id}: 标了〔lint〕，但 lint/ 配置注释中没有对应规则")
+    for rule_id in sorted(configured - tagged):
+        errors.append(f"{rule_id}: lint/ 配置注释引用了它，但规则未标〔lint〕")
+
+
+def main():
+    rules = sorted(ROOT.glob("rules/*.mdc"))
+    skills = sorted(ROOT.glob("skills/*/SKILL.md"))
+    docs = rules + sorted(ROOT.glob("skills/*/*.md")) + [ROOT / "AGENTS.md"]
+
+    for path in rules:
+        text = path.read_text()
+        lines = text.count("\n")
+        fields = parse_frontmatter(text)
+        if fields is None:
+            errors.append(f"{path.relative_to(ROOT)}: 缺少 frontmatter")
+            continue
+        check_description(path.name, fields)
+        if fields.get("alwaysApply") == "true":
+            if lines > ALWAYS_MAX_LINES:
+                errors.append(f"{path.name}: 常驻规则 {lines} 行，超过 {ALWAYS_MAX_LINES}")
+        elif lines > RULE_MAX_LINES:
+            warnings.append(f"{path.name}: {lines} 行，超过 {RULE_MAX_LINES}，建议拆分或瘦身")
+
+    for path in skills:
+        text = path.read_text()
+        fields = parse_frontmatter(text) or {}
+        name = fields.get("name", "")
+        if name != path.parent.name or not re.fullmatch(r"[a-z0-9-]{1,64}", name):
+            errors.append(f"{path.relative_to(ROOT)}: name 须与目录名一致，且只含小写字母、数字和连字符")
+        check_description(path.relative_to(ROOT), fields)
+        if len(fields.get("description", "")) > 1024:
+            errors.append(f"{path.relative_to(ROOT)}: description 超过 1024 字符")
+        if text.count("\n") > SKILL_MAX_LINES:
+            errors.append(f"{path.relative_to(ROOT)}: 超过 {SKILL_MAX_LINES} 行")
+
+    check_index(rules, skills)
+    check_lint_tags(rules)
+
+    defined = {}
+    for path in rules:
+        numbers = defaultdict(list)
+        for prefix, number in ID_DEF.findall(path.read_text()):
+            rule_id = f"{prefix}-{number}"
+            if rule_id in defined:
+                errors.append(f"{path.name}: 编号 {rule_id} 与 {defined[rule_id]} 重复")
+            defined[rule_id] = path.name
+            numbers[prefix].append(int(number))
+        for prefix, seq in numbers.items():
+            if seq != sorted(seq):
+                errors.append(f"{path.name}: {prefix} 编号未按出现顺序递增 {seq}")
+
+    for path in docs:
+        if not path.exists():
+            continue
+        text = path.read_text()
+        for rule_id in sorted(set(ID_REF.findall(text)) - defined.keys()):
+            errors.append(f"{path.relative_to(ROOT)}: 引用了未定义的编号 {rule_id}")
+        check_links(path, text)
+
+    for message in warnings:
+        print(f"WARN  {message}")
+    for message in errors:
+        print(f"ERROR {message}")
+    summary = f"规则 {len(rules)} 个，Skill {len(skills)} 个，编号 {len(defined)} 条"
+    print(f"{summary}；错误 {len(errors)}，警告 {len(warnings)}")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

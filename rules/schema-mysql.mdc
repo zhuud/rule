@@ -1,0 +1,27 @@
+---
+description: MySQL 表结构规范。表名、索引、列定义、时间字段、注释与表尾，以及建表脚本和迁移脚本的区别；编写或修改 DDL、迁移脚本时使用。
+globs: "**/*.sql, **/migrations/**"
+alwaysApply: false
+---
+
+# MySQL 表结构规范
+
+对齐仓库既有 DDL 风格与命名习惯。破坏性变更按通用规则 [general.mdc](general.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）先确认并标 `BREAKING`。
+
+## 1. 表与索引
+
+- 表名 `tb_` + snake_case；索引 `uniq_xxx` / `idx_xxx`。
+- 列一行一列，反引号包裹；`NOT NULL` 搭配 `DEFAULT`。
+
+## 2. 时间字段
+
+```sql
+`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+`updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+```
+
+## 3. 注释与表尾
+
+- 列和表注释：`中文说明 | YYYY-MM-DD`；枚举写全每个值的语义。
+- 表尾：`) ENGINE=InnoDB COMMENT='说明 | YYYY-MM-DD';`
+- 不写 `DEFAULT CHARSET=utf8mb4`。

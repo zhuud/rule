@@ -1,0 +1,18 @@
+---
+description: Go 测试规范。表驱动、失败消息、比较方式、Example 与 goroutine 泄漏检查；编写、修改或审查 Go 测试时使用。
+globs: "**/*_test.go"
+alwaysApply: false
+---
+
+# Go 测试规范
+
+依赖：[style-go.mdc](style-go.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-go.mdc)）。
+
+- `TEST-01 SHOULD` 新包、行为变化和 bug 修复有测试；多组输入用表驱动与 `t.Run`。
+- `TEST-02 SHOULD` 测试表命名为 `tests`，元素为 `tt`，期望字段为 `wantXxx`。
+- `TEST-03 MUST` 失败消息包含输入，按 `got; want` 顺序输出，如 `t.Errorf("Normalize(%q) = %q; want %q", tt.in, got, tt.want)`。
+- `TEST-04 SHOULD NOT` 在测试表中堆叠 `shouldCallX`、函数字段或多层条件；复杂行为拆成多个 `TestXxx`，只有简单成败分支用 `wantErr bool`。
+- `TEST-05 MUST` 按 `go.mod` 的 `go` 版本处理循环变量：1.22 及以上不写 `tt := tt`；更早版本配合 `t.Parallel()` 时必须写。
+- `TEST-06 SHOULD` 为导出 API 提供可运行 `Example`。
+- `TEST-07 SHOULD` 比较时间、map、浮点和含不稳定字段的结构体时用语义正确的方式，结构体可用 `cmp.Diff`。
+- `TEST-08 SHOULD` 会启动 goroutine 的包在 `TestMain` 中用 `goleak.VerifyTestMain` 检查泄漏。

@@ -1,0 +1,58 @@
+---
+description: Vue 3 中后台管理系统契约。layout、路由菜单与权限、CRUD 列表与表单、请求层与 token 刷新、Mock 与文件、图表与代码生成；开发或审查后台管理系统、业务中后台页面时使用。语言与框架通用写法见 style-js-vue。
+alwaysApply: false
+---
+
+# Vue 3 中后台契约
+
+依赖：[style-js-vue.mdc](style-js-vue.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-vue.mdc)）。不照搬任一开源后台的目录或审美，只吸收稳定工程经验。
+
+## 应用骨架
+
+- `ADMIN-01 SHOULD` 修改后台项目前先识别 layout、router、menu、tabs、breadcrumb、keep-alive、permission、request、store、theme 的既有约定，不绕过框架能力另起一套。目录按 `CODE-27` 组织。
+- `ADMIN-02 SHOULD` 后台 layout 的 sidebar、topbar、tabs、breadcrumb、content、footer、watermark、global search 有明确层级和滚动容器；表格页必须定义高度策略，避免 body 和表格双滚动。
+- `ADMIN-03 SHOULD` 主题、暗色模式、紧凑密度、语言、标签页、菜单折叠、列配置等用户偏好集中持久化，并按用户 / 租户隔离；持久化结构有版本号和迁移兜底。
+
+## 路由、菜单与权限
+
+- `ADMIN-04 SHOULD` 路由 meta 类型化并集中维护。常用字段：`title`、`i18nKey`、`icon`、`layout`、`requiresAuth`、`permissions`、`roles`、`activeMenu`、`keepAlive`、`hideInMenu`、`order`、`breadcrumb`、`affixTab`。
+- `ADMIN-05 MUST` 后端动态路由 / 动态菜单经过单一归一化管道：接口 schema → 类型校验 → route record / menu tree → 权限过滤。组件不得散落解析原始菜单结构。
+- `ADMIN-06 MUST` 登录页、回调页、403、404、500 等白名单路由集中声明；守卫处理 token、用户信息、权限加载、重定向和异常，防止无限重定向。
+- `ADMIN-07 MUST` 鉴权、租户隔离、菜单权限、按钮权限、接口权限分开治理。前端的按钮、菜单、路由权限只做展示和交互控制，隐藏按钮不是权限控制；接口鉴权、租户隔离、行级 / 数据权限必须由后端执行。
+- `ADMIN-08 SHOULD` tab、keep-alive、breadcrumb、active menu 使用稳定 route name / fullPath 策略。退出、租户切换、权限变化时清理不可访问缓存页和标签页。
+- `ADMIN-09 MUST` 页面离开、关闭 tab、切换详情对象前，未保存表单、草稿、批量编辑、审批操作必须有 dirty guard 或明确丢弃策略。
+
+## CRUD 页面
+
+- `ADMIN-10 SHOULD` 列表页默认包含查询表单、工具栏、表格、分页、批量操作、列配置、刷新、导入 / 导出入口；缺少项必须符合业务场景。
+- `ADMIN-11 SHOULD` 查询、分页、排序、筛选、列配置和 URL query 的同步策略有单一来源。点击查询重置到第一页；分页和排序保留当前查询；重置回到初始查询值。
+- `ADMIN-12 MUST` 表格使用稳定 `rowKey` / `key`。数据刷新、筛选或权限变化后，失效的 selection、展开行、编辑行、批量状态必须清理或重算。
+- `ADMIN-13 MUST` 列表请求实现并发策略，搜索和分页默认“取消上一次 / 取最后一次”。响应归一化为 `{ list, total, page, pageSize }` 或项目等价结构。
+- `ADMIN-14 SHOULD` 列表、空状态、错误状态、无权限状态、加载状态、部分失败状态都有 UI 表达。
+- `ADMIN-15 SHOULD` 批量删除、批量审核、导入、导出、状态迁移有权限判断、二次确认、loading、结果反馈和部分失败展示。
+- `ADMIN-16 SHOULD` 新增、编辑、详情、审核、复制等页面模式显式建模，例如 `mode: 'create' | 'edit' | 'detail' | 'audit' | 'copy'`。模式决定标题、字段禁用、按钮、接口和校验。
+- `ADMIN-17 MUST` 表单初始值使用工厂函数；接口 DTO、表单状态、提交 payload 分层转换。不得把接口响应对象直接作为长期可变表单状态。
+- `ADMIN-18 MUST` 表单提交处理校验、后端字段错误映射、重复提交、幂等、成功跳转 / 留页策略和失败恢复。弹窗 / 抽屉保存成功后通过事件或 action 通知父级刷新。
+- `ADMIN-19 SHOULD` 配置化 CRUD、动态表单、动态表格使用类型化 schema。schema 声明字段、权限、校验、接口、列、搜索项和操作；复杂业务逻辑不要藏在匿名 render 里。
+
+## 请求、Mock 与文件
+
+- `ADMIN-20 MUST` 请求层集中封装 baseURL、凭证、401 / 403、token refresh、超时、取消、traceId / requestId、错误归一化和响应解包。组件不得依赖 axios / fetch 原始响应结构。
+- `ADMIN-21 MUST` token refresh 使用 single-flight 或等价机制，避免多个并发 401 同时刷新；刷新失败必须清理登录态并跳转可控登录路径。
+- `ADMIN-22 SHOULD` service 按领域命名：`fetchOrderList`、`createOrder`、`updateOrderStatus`。不要把 HTTP 动词和 URL 泄漏到组件 handler。
+- `ADMIN-23 MUST` 上传、下载、预览、导出校验文件大小、MIME、扩展名、权限、用户授权和取消策略。`URL.createObjectURL`、Blob URL 和临时下载链接使用后及时 revoke，下载文件名需从可信来源解析并消毒。
+- `ADMIN-24 MUST` Mock 只能用于 dev / test / demo 边界，不得被 production bundle 引用。Mock schema 与真实接口类型共用或自动校验。
+- `ADMIN-25 SHOULD` fixture 放在靠近 service 或测试的 fixtures 中，不把大量假数据写进 SFC。
+
+## 图表、主题与代码生成
+
+- `ADMIN-26 SHOULD` 主题接入优先使用组件库 token、CSS 自定义属性、UnoCSS / Tailwind preset 或项目设计 token；暗色模式调整语义 token，不在页面堆一次性颜色覆盖。
+- `ADMIN-27 SHOULD` dashboard、图表、地图、编辑器按路由或组件懒加载。实例按 `VUE-16` 声明，存在于组件或 composable（不进 store，见 `STATE-17`），并在卸载时 dispose。
+- `ADMIN-28 SHOULD` 图表处理 loading、empty、error、resize、主题切换和数据单位。
+- `ADMIN-29 MUST` 代码生成产物标明来源、生成命令和可编辑边界。可重复生成文件不得手工改；定制通过 schema、hooks、slots、局部组件或 extension point 扩展。
+- `ADMIN-30 SHOULD` 生成器、配置化页面和插件系统有 schema version、迁移策略和 fixture 测试。新增字段兼容旧配置或给迁移。
+- `ADMIN-31 SHOULD` 框架级扩展，如权限指令、全局 modal、全局 table wrapper、request plugin、layout plugin，必须有类型、测试和文档；业务页面不得复制相似实现。
+
+## 参考
+
+后台样本：[Vue Vben Admin](https://github.com/vbenjs/vue-vben-admin)、[Soybean Admin](https://github.com/soybeanjs/soybean-admin)、[vue-pure-admin](https://github.com/pure-admin/vue-pure-admin)、[Arco Design Pro Vue](https://github.com/arco-design/arco-design-pro-vue)、[fast-crud](https://github.com/fast-crud/fast-crud)、[RuoYi-Vue3](https://github.com/yangzongzhuan/RuoYi-Vue3)

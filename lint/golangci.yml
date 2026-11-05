@@ -1,0 +1,46 @@
+# style-go.mdc 的机械性规则由本配置强制。项目自带 .golangci.yml 时以项目为准，可按需合并下列条目。
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - errcheck        # ERR-01
+    - errorlint       # ERR-08 用 %w，ERR-09 用 errors.Is / errors.As
+    - forcetypeassert # FLOW-03
+    - govet           # CONC-05 copylocks，ABST-11 lostcancel
+    - ineffassign
+    - revive
+    - staticcheck
+    - unused
+  settings:
+    errorlint:
+      errorf: true
+      asserts: true
+      comparison: true
+    revive:
+      rules:
+        - name: var-naming          # NAME-01；放行 Id，但拦不住全大写 ID，Id 写法仍靠规则约束
+          arguments: [["ID"], []]
+        - name: exported            # DOC-01 以名字开头，NAME-04 不重复包名
+        - name: receiver-naming     # NAME-10
+        - name: error-naming        # NAME-14
+        - name: error-strings       # ERR-03
+        - name: error-return
+        - name: errorf
+        - name: context-as-argument # ABST-06
+        - name: context-keys-type   # ABST-08
+        - name: dot-imports         # ORG-02
+        - name: blank-imports       # ORG-03
+        - name: indent-error-flow   # FLOW-01、ERR-02
+        - name: superfluous-else    # FLOW-01
+        - name: redefines-builtin-id # API-17
+  exclusions:
+    generated: lax
+
+formatters:
+  enable:
+    - gofmt   # TOOL-01、TOOL-02
+    - goimports # TOOL-01、ORG-01
+  settings:
+    gofmt:
+      simplify: true

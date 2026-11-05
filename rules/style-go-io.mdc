@@ -1,0 +1,24 @@
+---
+description: Go 外部 IO 与性能规范。HTTP 客户端超时与 Body 关闭、database/sql 用法、参数化、内存上界、预分配和标准库 API 形状；编写 HTTP 调用、数据库访问、文件或流处理、热路径优化代码时使用。
+alwaysApply: false
+---
+
+# Go 外部 IO 与性能
+
+依赖：[style-go.mdc](style-go.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-go.mdc)）。
+
+## 1. 外部 IO（IO）
+
+- `IO-01 MUST` 出站 HTTP 不用 `http.DefaultClient` 或零超时的 `http.Client`；设置 `Timeout`，用 `http.NewRequestWithContext` 传递调用方 Context。
+- `IO-02 MUST` HTTP 响应 `Body` 在检查 error 后立即 `defer Close`；需复用连接时读完或丢弃剩余内容。非 2xx 单独判断，不当作成功。
+- `IO-03 MUST` `database/sql` 用带 Context 的方法；`Query` 后 `defer rows.Close()`，循环结束后检查 `rows.Err()`。
+- `IO-04 MUST` SQL、命令行、模板参数化传入，不拼接外部输入。
+- `IO-05 SHOULD` 大结果集分页或流式处理，限制单次读取的行数和响应体大小（如 `io.LimitReader`）。
+
+## 2. 性能与标准库（PERF / STDLIB）
+
+- `PERF-01 SHOULD` 先 profile 再优化，正确性优先；不为「少逃逸」改变接收者。
+- `PERF-03 SHOULD` 已知容量时预分配 `make([]T, 0, n)`、`make(map[K]V, n)`；避免循环内反复转换同一份 `[]byte` / `string`。
+- `STDLIB-01 MUST` `*tls.Config` 交给客户端、服务端或 transport 后不再修改；需变更时 `Clone` 后改副本。
+
+新 API 优先对齐标准库形状：字节流用 `io.Reader` / `io.Writer` 组合；HTTP 用 `http.Handler`，中间件 `func(http.Handler) http.Handler`；打开资源 `Open(...) (*T, error)` 配 `Close() error`；可取消等待 `Wait(ctx) error`；随机密钥和令牌用 `crypto/rand`。

@@ -1,0 +1,21 @@
+---
+description: 前端测试规范。Vitest 与 Vue Test Utils、组件与 composable 测试、异步断言、副作用清理、store 与网络 mock、视觉回归；编写、修改或审查前端测试时使用。
+globs: "**/*.spec.ts, **/*.test.ts, **/*.spec.tsx, **/*.test.tsx, **/*.spec.js, **/*.test.js, **/__tests__/**, **/e2e/**"
+alwaysApply: false
+---
+
+# 前端测试规范
+
+依赖：[style-js-vue.mdc](style-js-vue.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-vue.mdc)）。
+
+- `QA-01 SHOULD` 新增重要行为应有测试。纯函数测输入输出；composable 测状态、副作用和清理；组件测 props、events、slots、DOM 与用户交互。
+- `QA-02 SHOULD` Vite / Vue 3 默认 Vitest + Vue Test Utils；依赖真实浏览器行为、布局测量、焦点、拖拽、弹层定位时使用 Cypress Component Testing 或 Playwright。
+- `QA-03 SHOULD` 组件测试关注公共接口，不测试内部 ref、私有函数名或大快照作为唯一断言。
+- `QA-04 MUST` 断言异步更新时等待 Vue 更新和 Promise 队列：`await nextTick()`、`flushPromises()` 或等价 API。
+- `QA-06 SHOULD` composable 若注册副作用，测试卸载后清理：事件监听、定时器、watcher、请求取消。
+- `QA-07 SHOULD` store action 测成功、失败、重复触发、权限 / 租户边界和持久化边界。
+- `QA-08 SHOULD` 网络请求测试 mock service 边界或使用 MSW / 项目等价方案，不在组件测试散落底层 fetch mock。
+- `QA-09 SHOULD` 样式、主题、暗色模式、响应式布局和关键组件视觉状态用视觉回归或截图 smoke test 覆盖。
+- `QA-10 MUST` UI 改动至少运行相关测试；无法运行时在交付中说明原因和风险。
+
+参考：[Vue Test Utils](https://test-utils.vuejs.org/guide/)、[Vitest](https://vitest.dev/guide/)。
