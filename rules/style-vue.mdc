@@ -1,0 +1,76 @@
+---
+description: Vue 3 组件与响应式规范。SFC、组件 API、composable、模板、路由、Pinia 和副作用生命周期；编写、修改或审查 Vue 代码时使用。JS/TS 基线见 style-js-ts，CSS 见 style-css，安全见 style-web-security，质量与 CI 见 style-web-quality。
+globs: "**/*.vue"
+alwaysApply: false
+---
+
+# Vue 3 组件与响应式规范
+
+依赖：通用规则 [general.mdc](general.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）。JS/TS 基线见 [style-js-ts.mdc](style-js-ts.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-ts.mdc)）。
+
+## 1. Vue 写法（VUE）
+
+### SFC 与组件 API
+
+- `VUE-01 SHOULD`〔lint〕SFC 默认使用 `<script setup lang="ts">`；只有 Options API 兼容、插件注册或历史约束明确时使用普通 `<script>`。
+- `VUE-02 SHOULD`〔lint〕SFC block 顺序跟随项目；无约定时使用 `<script setup lang="ts">` → `<template>` → `<style scoped>`。
+- `VUE-03 MUST` `<script setup>` 顶层代码按组件实例执行，不创建跨实例共享可变单例；跨实例常量放模块顶层且保持不可变。
+- `VUE-04 MUST`〔lint〕`defineProps`、`defineEmits`、`defineModel`、`defineSlots`、`defineExpose`、`defineOptions` 是编译器宏，不导入。
+- `VUE-05 SHOULD` props / emits 优先用泛型声明；需要运行时 validator、默认值、文档生成时可用运行时声明。
+- `VUE-06 MUST`〔lint〕props 只读。不得修改 props，也不得修改对象 / 数组 props 的嵌套字段；紧耦合例外必须写明。
+- `VUE-07 MUST`〔lint〕数组和对象默认值使用工厂函数。Vue 3.5+ reactive props destructure 默认值需确认项目最低 Vue 版本。
+- `VUE-08 MUST`〔lint〕emits 显式声明并类型化；同一事件只表达一种语义。`update:xxx` 只服务双向绑定。
+- `VUE-09 SHOULD` Vue 3.4+ 使用 `defineModel()`；兼容旧版用 `modelValue` + `update:modelValue`。同一状态只允许一个写入来源。
+- `VUE-10 SHOULD` slots 是结构扩展点，slot props 命名清楚且类型化，不传巨型 reactive 对象。
+- `VUE-11 SHOULD` 多根节点组件明确处理 fallthrough attrs；输入、按钮、弹层包装组件应把 `$attrs` 绑定到真实交互元素或声明 `inheritAttrs: false`。
+- `VUE-12 SHOULD` `defineExpose` 只暴露命令式能力，如 `focus`、`scrollTo`、`validate`，不暴露内部 ref 让父组件任意修改。
+- `VUE-13 SHOULD` 公共组件的 disabled、loading、readonly、error 状态同时影响交互、样式和可访问性属性。
+- `CODE-20 MUST`〔lint〕Vue 用户组件名用多词，根组件 `App` 例外；composable 命名 `useXxx`；Pinia store 命名 `useXxxStore`。
+- `CODE-22 MUST NOT`〔lint〕在 props 中用 `onXxx` 表达普通事件回调；应使用 emits。render function / JSX listener object 例外。
+
+### 响应式与 composable
+
+- `VUE-15 MUST`〔lint〕解构 `reactive` 或 props 不得丢失响应式。对外暴露字段用 `toRef` / `toRefs`，传入 composable 用 getter 或 `toValue`。
+- `VUE-16 SHOULD` 大型不可变结构、第三方实例、DOM API、图表、地图使用 `shallowRef` / `shallowReactive` / `markRaw`，更新时替换根引用。
+- `VUE-17 MUST`〔lint〕`computed` 只做同步、纯派生计算，不请求接口、不写状态、不 emit、不依赖时间随机数。
+- `VUE-18 MUST` watcher 源必须是 ref、reactive、getter 或数组；异步 watcher 必须处理过期结果和清理。
+- `VUE-19 MUST` 异步创建的 watcher、interval、监听、observer 不会自动随组件卸载清理时，必须保存 stop / dispose 并在 `onUnmounted` / `onScopeDispose` 清理。
+- `VUE-20 MUST` composable 只在被调用时产生副作用；模块 import 不启动监听、请求或读取用户环境。
+- `VUE-21 SHOULD` composable 参数优先 options object，支持 `MaybeRefOrGetter` 时内部用 `toValue`。
+- `VUE-22 SHOULD` composable 使用 `window`、`document`、`navigator`、`localStorage` 时处理 SSR、测试和 iframe；公共 composable 允许注入 global。
+- `VUE-23 SHOULD` 异步 composable 返回 `data`、`error`、`isLoading`、`execute`、`abort` 等明确状态和命令，不只返回 Promise。
+- `VUE-24 SHOULD` composable 返回给外部的状态默认 `readonly`，修改入口通过 action 暴露。
+
+### Template
+
+- `VUE-25 MUST`〔lint〕`v-for` 使用稳定唯一 `key`；列表可能新增、删除、排序、筛选时不得用 index。
+- `VUE-26 MUST NOT`〔lint〕同一元素同时使用 `v-if` 和 `v-for`。先 computed 过滤，或把 `v-if` 放到外层 `<template>`。
+- `VUE-27 SHOULD` template 表达式保持短小；复杂计算、异步调用和副作用移到 computed、handler 或 composable。
+- `VUE-28 SHOULD` 表单控件绑定正确类型：数字显式转换，trim 按业务决定，不让后端承担前端类型混乱。
+- `VUE-29 SHOULD` 条件渲染不破坏焦点、输入和动画状态；需要保留状态时用 `v-show`、缓存或显式恢复策略。
+
+## 2. 状态副作用（STATE）
+
+### 异步与副作用
+
+- `STATE-01 MUST` 请求、定时器、事件监听、observer、worker、websocket 都有明确生命周期和清理策略。
+- `STATE-02 MUST` 用户可重复触发的异步动作定义并发策略：忽略重复、取消上一次、队列化、取最后一次或允许并发。
+- `STATE-03 MUST` `loading`、`disabled`、`error`、`empty` 状态与异步流程一致，`finally` 恢复状态；允许并发时用计数或请求 id。
+- `STATE-04 SHOULD` 同一错误只处理一次：要么在 service 边界转换，要么在 UI 边界 toast / modal / fallback，不重复 toast 和重复日志。
+- `STATE-05 MUST` `catch` 不能静默吞错。降级成功写清原因；真正忽略必须说明不会影响用户和可观测性。
+- `STATE-06 SHOULD` 请求支持 `AbortSignal`；路由切换、搜索输入变化、组件卸载时取消过期请求。
+- `STATE-07 MUST` 表单提交、支付、创建订单、审批、状态迁移等关键动作处理幂等或重复触发。
+- `STATE-08 SHOULD` 重试只用于幂等或明确可重入操作，并设置退避、最大次数和取消条件。
+- `STATE-09 MUST` 乐观更新有回滚策略；回滚失败、局部成功和服务端修正值必须能被 UI 表达。
+- `STATE-10 MUST NOT`〔lint〕提交 `console.log` 调试代码；生产诊断使用项目 logger、埋点或错误上报。
+
+### Router 与 Pinia
+
+- `STATE-11 MUST` Composition API 中使用 `useRouter()` / `useRoute()`；不要 watch 整个 `route` 对象，只监听需要的 params、query 或 meta 字段。
+- `STATE-12 SHOULD` 业务跳转优先使用命名路由和 typed route helpers，避免散落硬编码路径字符串。
+- `STATE-13 SHOULD` 路由守卫返回语义明确：允许、重定向、取消或抛错；异步守卫处理错误和竞态。
+- `STATE-14 SHOULD` Pinia 管理跨页面、跨组件、需持久化或需 devtools 追踪的状态；一次性表单、弹窗开关、临时输入留在组件或 composable。
+- `STATE-15 MUST` store state 是函数或 setup store 的 ref / reactive；getter 保持纯计算；action 可异步但必须声明错误、loading 和并发策略。
+- `STATE-16 MUST` 解构 store state / getters 使用 `storeToRefs`；actions 可直接解构。
+- `STATE-17 MUST NOT` store 保存组件实例、DOM 节点、Router 实例、AbortController、Promise、图表实例、resize observer 等不可序列化运行时对象，专门运行时 store 例外但要清理。
+- `STATE-18 SHOULD` 权限、租户、用户身份等全局上下文有单一来源，组件不得从多个位置拼凑权限判断。

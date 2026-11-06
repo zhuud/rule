@@ -11,7 +11,7 @@ alwaysApply: false
 - **依赖**：通用规则 [general.mdc](general.mdc)，不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)。测试见 [style-go-test.mdc](style-go-test.mdc)（[远程版本](https://github.com/zhuud/rule/blob/master/rules/style-go-test.mdc)），HTTP、数据库等外部 IO 与性能见 [style-go-io.mdc](style-go-io.mdc)（[远程版本](https://github.com/zhuud/rule/blob/master/rules/style-go-io.mdc)）。
 - **基线**：未写到的事项遵循 Effective Go、Code Review Comments 和 Uber Go 规范。本文只写偏离官方的约定、模型常犯的错和本仓库的取舍。
 - **冲突优先级（高到低）**：本文明确偏离官方的约定 > Go 官方规范 > 本文其余条目 > 当前文件或包的既有写法。偏离官方的约定只有：`Id` 不写 `ID`（`NAME-07`）、参数与跨语句局部变量用完整角色名（`NAME-18`）、注释与 godoc 用中文（`DOC-01`、`DOC-02`、`DOC-05`）。
-- **工具强制**：标〔lint〕的条目由 [lint/golangci.yml](../lint/golangci.yml)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/lint/golangci.yml)）强制，项目自带 `.golangci.yml` 时以项目为准。已安装 hook 时编辑后自动格式化、结束前回报改动文件中的违规，按报错修复即可。
+- **工具强制**：标〔lint〕的条目由 [lint/golangci.yml](../lint/golangci.yml)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/lint/golangci.yml)）强制，项目自带 `.golangci.yml` 时以项目为准。已安装 Cursor、Codex 或 Claude Code hook 时编辑后自动格式化、结束前回报改动文件中的违规，按报错修复即可。
 - **适用范围**：人工维护的 Go 库与服务代码。生成代码（如 `*.pb.go`）、syscall/cgo 受生成器或外部约定控制。
 
 审查按「正确性与并发 > 外部 IO 与错误 > API > 命名与组织 > 性能与格式」排序问题。

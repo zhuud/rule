@@ -1,11 +1,11 @@
 ---
-description: Vue 3 中后台管理系统契约。layout、路由菜单与权限、CRUD 列表与表单、请求层与 token 刷新、Mock 与文件、图表与代码生成；开发或审查后台管理系统、业务中后台页面时使用。语言与框架通用写法见 style-js-vue。
+description: Vue 3 中后台管理系统契约。layout、路由菜单与权限、CRUD 列表与表单、请求层与 token 刷新、Mock 与文件、图表与代码生成；开发或审查后台管理系统、业务中后台页面时使用。语言与框架通用写法见 style-js-ts 与 style-vue。
 alwaysApply: false
 ---
 
 # Vue 3 中后台契约
 
-依赖：[style-js-vue.mdc](style-js-vue.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-vue.mdc)）。不照搬任一开源后台的目录或审美，只吸收稳定工程经验。
+依赖：[style-js-ts.mdc](style-js-ts.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-ts.mdc)）；Vue 组件规则见 [style-vue.mdc](style-vue.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-vue.mdc)）。不照搬任一开源后台的目录或审美，只吸收稳定工程经验。
 
 ## 应用骨架
 

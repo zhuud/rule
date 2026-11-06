@@ -1,0 +1,58 @@
+---
+description: JavaScript 与 TypeScript 工程规范。类型边界、异步错误、命名、模块依赖、目录与文档约定；编写、修改或审查 JS、TS 代码时使用。Vue 组件写法见 style-vue，样式见 style-css，安全见 style-web-security，质量与 CI 见 style-web-quality。
+globs: "**/*.js, **/*.jsx, **/*.mjs, **/*.ts, **/*.tsx, **/*.vue"
+alwaysApply: false
+---
+
+# JavaScript / TypeScript 代码规范
+
+依赖：通用规则 [general.mdc](general.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）。
+
+未写到的事项遵循 TypeScript、typescript-eslint 和项目既有约定。本文只保留工程取舍、易错点和工具强制范围。
+
+## 1. 工程基线（BASE）
+
+- `BASE-01 MUST` 修改代码前识别包管理器和 Node 版本：优先按 lockfile、`packageManager`、`.nvmrc` / `.node-version` / `engines` 选择 `pnpm`、`yarn`、`npm`、`bun`，不得混用。
+- `BASE-02 MUST` 使用项目已有格式化、lint、typecheck、test、build 脚本。没有统一脚本时，至少寻找等价能力：ESLint、Stylelint、`vue-tsc --noEmit`、Vitest、production build。
+- `BASE-05 MUST NOT`〔lint〕使用无原因的 `@ts-ignore`、整文件 `eslint-disable`、裸 `eslint-disable-next-line`。压制必须写规则名和原因，TypeScript 优先 `@ts-expect-error`。
+- `BASE-06 SHOULD` 无格式配置时默认 StandardJS 风格：2 空格、单引号、无分号、`===`、无未使用变量、无隐式全局、camelCase。已有 Prettier / Biome 配置优先。
+- `BASE-07 MUST` 自动生成类型、路由、组件索引、接口 SDK 有明确归属：受版本控制的由脚本更新；不受版本控制的进入 `.gitignore` 并在开发或 CI 中生成。
+- `BASE-09 MUST NOT` 因本地环境差异修改 lockfile、format 配置、tsconfig 或生成产物。只有依赖、构建边界或工具版本确实变化时才提交。
+- `BASE-10 SHOULD` 新项目 tsconfig 在 `strict` 之外开启 `noUncheckedIndexedAccess`、`noImplicitOverride`、`noFallthroughCasesInSwitch`；已有项目不为此大面积改动。
+
+## 2. 代码边界（CODE）
+
+### TypeScript / JavaScript
+
+- `CODE-01 MUST` 前端新代码默认 TypeScript；公共函数、composable、store、service 和组件边界的类型必须可推导或显式导出。
+- `CODE-02 MUST NOT`〔lint〕用 `any` 当默认逃生口。外部数据用 `unknown`，在边界通过类型守卫、schema 校验或显式转换收窄。
+- `CODE-03 MUST` 外部输入、URL 参数、localStorage、postMessage、SDK 返回、接口响应都视为不可信，进入领域层前完成校验和转换。
+- `CODE-05 SHOULD` UI 状态使用字符串字面量联合、判别联合或 `as const` 对象；避免多个布尔值表达同一状态机。
+- `CODE-06 SHOULD` 对象配置用 `satisfies` 保留字面量类型并校验结构；不要用 `as Xxx` 强行绕过校验。
+- `CODE-07 SHOULD` `null` / `undefined` 语义明确。未加载和缺省默认 `undefined`；业务明确空值用 `null` 并写进类型。
+- `CODE-08 MUST NOT`〔lint〕用非空断言 `!` 掩盖真实空值；只允许在生命周期或 DOM ref 已由控制流保证时最小化使用。
+- `CODE-09 MUST`〔lint〕默认 `const`，需重新赋值才用 `let`；不得使用 `var`。
+- `CODE-10 MUST`〔lint〕使用 `===` / `!==`；唯一可接受宽松比较是有意判断 `null` 与 `undefined` 的 `value == null`。
+- `CODE-11 MUST`〔lint〕每个 Promise 必须 `await`、`return`、`.catch()`、`.then(_, onRejected)` 或用 `void` 明确丢弃并说明错误处理位置。
+- `CODE-12 MUST`〔lint〕`catch` 错误按 `unknown` 处理，进入 UI 或日志前用 `instanceof Error`、领域错误守卫或 `normalizeError` 收窄。
+- `CODE-13 MUST NOT`〔lint〕使用 `eval`、`new Function`、字符串形式 `setTimeout` / `setInterval`，不得扩展原生对象原型。
+- `CODE-14 MUST NOT`〔lint〕`throw` 字符串、普通对象或数字；抛出 `Error` 或领域错误类型。
+
+### 命名
+
+- `CODE-16 MUST` 缩写按词处理：`userId`、`requestId`、`url`、`httpClient`、`jsonText`。业务字段统一写 `Id`，不用 `ID`。
+- `CODE-17 SHOULD NOT` 用空泛名字命名领域变量：`data`、`list`、`info`、`item`、`temp`、`obj`、`helper`、`common`。例外：短循环内的 `item`；约定的结构字段，如列表响应的 `list`（`ADMIN-13`）、异步 composable 返回的 `data`（`VUE-23`）。
+- `CODE-19 SHOULD` handler 按动作命名：`handleSubmit`、`handleRowClick`、`closeDialog`。不要写 `doSubmit`、`clickBtn`、`onClick1`。
+- `CODE-21 SHOULD` SFC 文件名全仓统一 PascalCase 或 kebab-case；默认 PascalCase。路由目录和普通 TS 模块默认 kebab-case。
+
+### 模块、目录与文档
+
+- `CODE-23 MUST`〔lint〕import 分组稳定：Vue / 平台 API → 第三方依赖 → 项目别名 → 相对路径 → 类型导入。类型导入使用 `import type`。
+- `CODE-24 MUST NOT`〔lint〕同一模块重复 import；普通 TS 模块默认具名导出，Vue SFC 可由工具链默认导出。
+- `CODE-25 SHOULD` `index.ts` 只作为明确公共边界，不做“万能 barrel”隐藏依赖方向、放大循环依赖或误引入包体积。
+- `CODE-26 MUST NOT` 模块 import 时执行业务副作用。例外只允许在应用入口、polyfill、样式入口或明确命名的注册模块。
+- `CODE-27 SHOULD` 中大型项目按业务域组织：同一 feature 内并置页面、组件、composable、service、schema、类型和测试，如 `features/order/{views,components,composables,services,schemas,types.ts}`；跨域复用再上移共享层。
+- `CODE-28 MUST` 循环依赖必须修复，通过抽取类型、反转依赖、事件、依赖注入或 feature 边界解决。
+- `CODE-30 SHOULD` 自动导入的 `components.d.ts`、`auto-imports.d.ts` 等必须被 tsconfig 覆盖，并明确是否提交。公共库、测试、示例代码优先显式 import。
+- `CODE-31 SHOULD` 注释解释原因、不变量、兼容性和风险，不复述代码。普通业务注释用中文；标准 API、协议、selector、token 保持原文。
+- `CODE-33 SHOULD` `TODO(risk)` 之外的 TODO 写明 owner、条件和计划；没有后续价值的 TODO 删除或落成 issue。

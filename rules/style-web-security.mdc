@@ -1,0 +1,38 @@
+---
+description: Web 前端安全规范。XSS、URL、凭证、CSRF、postMessage、iframe、敏感数据、国际化与安全头；编写或审查浏览器端代码时使用。文件类操作按 style-vue-admin 的契约执行。
+globs: "**/*.js, **/*.jsx, **/*.mjs, **/*.ts, **/*.tsx, **/*.vue, **/*.css, **/*.scss, **/*.less"
+alwaysApply: false
+---
+
+# Web 前端安全规范
+
+依赖：通用规则 [general.mdc](general.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）。文件类操作按 [style-vue-admin.mdc](style-vue-admin.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-vue-admin.mdc)）的 `ADMIN-23` 执行。
+
+## 1. 安全风险（SAFE）
+
+### 安全与国际化
+
+- `SAFE-01 MUST`〔lint〕用户输入内容默认用文本插值；`v-html` 只允许可信内容或已消毒内容。
+- `SAFE-02 MUST NOT` 把用户字符串作为 Vue template、render function、`innerHTML`、事件属性、脚本、style 字符串、CSS 变量名、`url()`、`@import` 或 class 名执行 / 注入。
+- `SAFE-03 MUST`〔lint〕用户可控 URL 使用 `URL`、白名单和同源策略处理；新窗口链接使用 `rel="noopener noreferrer"`。
+- `SAFE-04 MUST NOT` 把密钥、私有 token、内部地址写入前端代码、public 资源或 `VITE_*`。
+- `SAFE-05 SHOULD` 敏感数据展示、日志、埋点、错误上报做脱敏，不记录 token、cookie、身份证、手机号和完整接口响应。
+- `SAFE-06 MUST` iframe、postMessage、剪贴板校验 origin、数据结构和用户授权；文件类操作按 `ADMIN-23`。
+- `SAFE-07 SHOULD` CSP、Trusted Types、SRI 等安全头由服务端统一配置；前端新增内联脚本、第三方资源或 HTML 注入点必须评估影响。
+- `SAFE-08 SHOULD` 用户可见文案通过 i18n、字典或项目文案系统管理；不要在组件逻辑散落文案。
+- `SAFE-09 SHOULD` 日期、时间、数字、金额、百分比使用 `Intl` 或项目格式化工具，并明确 locale、timeZone、currency 和 fallback。
+
+### 前端风险类型
+
+- `SAFE-11 MUST` 风险按通用规则 `RISK-*` 治理，并补充下表前端类型。`RISK-03` 的保护项在前端还包括可访问性。
+
+| 类型 | 典型场景 | 治理 |
+|---|---|---|
+| 异步竞态 | 搜索、路由切换请求、重复点击 | AbortController、请求序号、禁用按钮、取最后一次 |
+| 状态一致 | 多弹窗、多 store、URL 与本地状态 | 单一来源、状态机、提交前校验、回滚 |
+| 可访问性 | 弹层、键盘、表单错误 | focus 管理、aria、语义元素、屏幕阅读器测试 |
+
+### 凭证与 CSRF
+
+- `SAFE-12 SHOULD` 登录凭证优先放 `HttpOnly`、`Secure`、`SameSite` 的 cookie。必须由前端持有 token 时，access token 放内存并缩短有效期，refresh token 不放 `localStorage` / `sessionStorage`，刷新时轮换。
+- `SAFE-13 MUST` 用 cookie 鉴权时，写请求带 CSRF token，或依赖 `SameSite=Lax/Strict` 加服务端 `Origin` 校验；不用 GET 执行有副作用的操作。

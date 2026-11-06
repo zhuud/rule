@@ -25,3 +25,17 @@ alwaysApply: false
 - 列和表注释：`中文说明 | YYYY-MM-DD`；枚举写全每个值的语义。
 - 表尾：`) ENGINE=InnoDB COMMENT='说明 | YYYY-MM-DD';`
 - 不写 `DEFAULT CHARSET=utf8mb4`。
+
+# MySQL MCP 路由
+
+查库先选 MCP，再写 SQL。用 MCP 工具名，不要凭默认库猜测连接。
+
+| 库 | MCP |
+|---|---|
+| `db_audit_system` | `mysql-product-audit-env` |
+| `db_user` | `mysql-product-user-env` |
+| 其他线上库 | `mysql-product-common-env` |
+| 测试库 | `mysql-test-env` |
+
+- 目标库不是该 MCP 的默认库时，SQL 写全 `库名.表名`，连接仍用上表对应的 MCP。
+- `db_user` 只走 `mysql-product-user-env`，`db_audit_system` 只走 `mysql-product-audit-env`。

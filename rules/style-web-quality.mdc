@@ -1,0 +1,30 @@
+---
+description: 前端质量与 CI 规范。性能、构建、依赖审计、客户端公开配置和交付验证；开发或审查前端质量门禁、构建流水线与发布准备时使用。测试细则见 style-js-vue-test。
+alwaysApply: false
+---
+
+# 前端质量与 CI 规范
+
+依赖：通用规则 [general.mdc](general.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）。测试见 [style-js-vue-test.mdc](style-js-vue-test.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-vue-test.mdc)）。
+
+## 1. 工程门禁（BASE）
+
+- `BASE-03 SHOULD` Vue 3 + TS 项目开启 `strict`、ESLint、Stylelint、typecheck、unit test；组件库、复杂 UI、SSR 或布局改动补浏览器组件测试、E2E 或视觉回归。
+- `BASE-04 MUST` CI 至少执行 lint、typecheck、unit test 和 production build；任一失败阻止合并。
+- `BASE-11 MUST` lockfile 提交入库，CI 用锁定安装：`pnpm install --frozen-lockfile`、`npm ci`、`yarn install --immutable`。
+
+## 2. 性能与构建（QA）
+
+- `QA-11 SHOULD` 先用 profile、Vue Devtools、Performance、bundle analyzer 或真实指标定位瓶颈，再做复杂优化。
+- `QA-12 SHOULD` 大列表使用分页或虚拟滚动；重型路由页、编辑器、图表、地图按需加载。
+- `QA-13 SHOULD NOT` 在 template、computed、render 热路径创建昂贵对象、正则、Intl formatter 或复杂排序。
+- `QA-14 SHOULD` 第三方依赖引入前评估体积、tree-shaking、SSR 兼容、维护状态、license 和安全风险。
+- `QA-18 MUST` `VITE_*`、`import.meta.env` 和 public 静态资源都视为客户端公开信息，不放私密配置。
+- `QA-20 SHOULD` 面向外部用户的页面以 Core Web Vitals 为性能预算：按 p75 统计 LCP ≤ 2.5s、INP ≤ 200ms、CLS ≤ 0.1；后台系统关注首屏、表格渲染和交互响应。
+- `QA-21 MUST` CI 运行依赖漏洞审计（`pnpm audit --audit-level high`、`npm audit --audit-level=high` 或 `osv-scanner`），高危漏洞阻止合并或记录豁免理由。
+
+## 3. 完成与参考
+
+用项目包管理器运行相关 lint、typecheck、测试和 build，对照本文 `MUST` / `MUST NOT` 自查；不只凭页面能跑就交付。风险按 `RISK-*` 与 `SAFE-11` 治理。
+
+参考：[Vue Style Guide](https://vuejs.org/style-guide/)、[script setup](https://vuejs.org/api/sfc-script-setup.html)、[Vue Security](https://vuejs.org/guide/best-practices/security)、[Vue Router](https://router.vuejs.org/guide/advanced/composition-api)、[Pinia](https://pinia.vuejs.org/core-concepts/getters.html)、[VueUse](https://vueuse.org/guidelines)、[typescript-eslint](https://typescript-eslint.io/users/configs/)、[StandardJS](https://standardjs.com/rules-zhcn)、[MDN CSS](https://developer.mozilla.org/en-US/docs/Web/CSS)、[WAI-ARIA APG](https://www.w3.org/WAI/ARIA/apg/)。

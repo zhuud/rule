@@ -1,11 +1,11 @@
 ---
-description: Vue 组件库、npm 包、monorepo 与 SSR 规范。workspace 边界、公共 API 文档、package.json 导出与 peerDependencies、发布验证与 changelog、SSR 请求隔离与 hydration、Vue 插件；开发组件库、发布包、多包仓库或 SSR 应用时使用。
+description: Vue 组件库、npm 包、monorepo 与 SSR 规范。workspace 边界、公共 API 文档、package.json 导出与 peerDependencies、发布验证与 changelog、SSR 请求隔离与 hydration、Vue 插件；开发组件库、发布包、多包仓库或 SSR 应用时使用。通用 JS/TS 与 Vue 组件规则分别见 style-js-ts、style-vue。
 alwaysApply: false
 ---
 
 # 组件库、发布与 SSR
 
-依赖：[style-js-vue.mdc](style-js-vue.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-vue.mdc)）。
+依赖：[style-js-ts.mdc](style-js-ts.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-ts.mdc)）；Vue 组件规则见 [style-vue.mdc](style-vue.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-vue.mdc)）。
 
 - `BASE-08 SHOULD` monorepo 使用 workspace 脚本和受控任务编排；跨包修改先跑受影响包快速检查，合并前跑根级检查。
 - `CODE-29 MUST` workspace 包之间只通过公开入口互相引用，不跨包 import `src` 内部文件；测试或显式 internal API 例外。

@@ -6,7 +6,7 @@ alwaysApply: false
 
 # 前端测试规范
 
-依赖：[style-js-vue.mdc](style-js-vue.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-vue.mdc)）。
+依赖：[style-js-ts.mdc](style-js-ts.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-ts.mdc)）；Vue 组件规则见 [style-vue.mdc](style-vue.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-vue.mdc)）。
 
 - `QA-01 SHOULD` 新增重要行为应有测试。纯函数测输入输出；composable 测状态、副作用和清理；组件测 props、events、slots、DOM 与用户交互。
 - `QA-02 SHOULD` Vite / Vue 3 默认 Vitest + Vue Test Utils；依赖真实浏览器行为、布局测量、焦点、拖拽、弹层定位时使用 Cypress Component Testing 或 Playwright。

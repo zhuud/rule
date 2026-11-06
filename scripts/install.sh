@@ -1,113 +1,79 @@
 #!/usr/bin/env bash
-# 安装规则、Skill、hook 与 AGENTS.md 受管区块。用法见仓库根目录 AGENTS.md。
+# 安装当前仓库的用户级规则、Skill 和 Hook。
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-STAMP=$(date +%Y%m%d%H%M%S)
 
 usage() {
-  cat <<EOF
+  cat >&2 <<'EOF'
 用法：
-  $0 rules <项目目录>          规则软链到 <项目目录>/.cursor/rules/，同名普通文件备份为 *.bak.<时间>
-  $0 skills [Skill 目录]       Skill 软链到 Skill 目录（默认 ~/.agents/skills）
-  $0 hooks                     hook 软链到 ~/.cursor/hooks/ 并合并 ~/.cursor/hooks.json
-  $0 agents <AGENTS.md 路径>   写入或更新入口规则的受管区块，区块外内容保留
+  scripts/install.sh cursor   安装 Cursor 用户级 Rule、Skill、Hook
+  scripts/install.sh codex    安装 Codex 用户级 Rule、Skill、Hook
 EOF
   exit 1
 }
 
-# link 把 $1 软链到 $2；目标是普通文件时先备份，是其他软链时直接替换。
-link() {
+[[ $# -eq 1 ]] || usage
+AGENT=$1
+[[ "$AGENT" == cursor || "$AGENT" == codex ]] || usage
+
+sync_file() {
   local src=$1 dst=$2
-  if [ -L "$dst" ]; then
-    rm "$dst"
-  elif [ -e "$dst" ]; then
-    mv "$dst" "$dst.bak.$STAMP"
-    echo "备份 $dst -> $dst.bak.$STAMP"
+  mkdir -p "$(dirname "$dst")"
+  rm -rf "$dst"
+  if ln -s "$src" "$dst" 2>/dev/null; then
+    echo "链接 $dst -> $src"
+  else
+    cp "$src" "$dst"
+    echo "复制 $dst <- $src"
   fi
-  ln -s "$src" "$dst"
-  echo "链接 $dst -> $src"
 }
 
-# prune 删除目录 $1 下指向本仓库、但源文件已不存在的软链。
-prune() {
-  local entry target
-  for entry in "$1"/*; do
-    [ -L "$entry" ] || continue
-    target=$(readlink "$entry")
-    if [[ "$target" == "$ROOT"/* && ! -e "$target" ]]; then
-      rm "$entry"
-      echo "清理失效链接 $entry"
-    fi
-  done
+sync_tree() {
+  local src=$1 dst=$2
+  mkdir -p "$(dirname "$dst")"
+  rm -rf "$dst"
+  if ln -s "$src" "$dst" 2>/dev/null; then
+    echo "链接 $dst -> $src"
+  else
+    cp -R "$src" "$dst"
+    echo "复制 $dst <- $src"
+  fi
 }
 
-install_rules() {
-  local dir="${1:?缺少项目目录}/.cursor/rules" rule
-  mkdir -p "$dir"
+install_cursor_rules() {
+  local dst="$HOME/.cursor/rules" rule
+  mkdir -p "$dst"
   for rule in "$ROOT"/rules/*.mdc; do
-    link "$rule" "$dir/$(basename "$rule")"
+    sync_file "$rule" "$dst/$(basename "$rule")"
   done
-  prune "$dir"
 }
 
-install_skills() {
-  local dir="${1:-$HOME/.agents/skills}" skill dst
-  mkdir -p "$dir"
-  for skill in "$ROOT"/skills/*/; do
-    skill=${skill%/}
-    dst="$dir/$(basename "$skill")"
-    if [ -e "$dst" ] && [ ! -L "$dst" ]; then
-      echo "跳过 $dst：已存在同名的非链接 Skill，请手动处理" >&2
-      continue
-    fi
-    [ -L "$dst" ] && rm "$dst"
-    ln -s "$skill" "$dst"
-    echo "链接 $dst -> $skill"
-  done
-  prune "$dir"
-}
-
-install_hooks() {
-  local dir="$HOME/.cursor/hooks" hook
-  mkdir -p "$dir"
-  chmod +x "$ROOT"/hooks/rule-*.py
-  for hook in "$ROOT"/hooks/rule-*.py; do
-    link "$hook" "$dir/$(basename "$hook")"
-  done
-  python3 - "$HOME/.cursor/hooks.json" <<'EOF'
-import json, sys
-from pathlib import Path
-
-path = Path(sys.argv[1])
-config = json.loads(path.read_text()) if path.exists() else {}
-config.setdefault("version", 1)
-hooks = config.setdefault("hooks", {})
-wanted = {
-    "afterFileEdit": {"command": "./hooks/rule-format.py", "timeout": 30},
-    "stop": {"command": "./hooks/rule-lint.py", "timeout": 180, "loop_limit": 3},
-}
-for event, entry in wanted.items():
-    entries = [e for e in hooks.get(event, []) if "rule-" not in e.get("command", "")]
-    hooks[event] = entries + [entry]
-path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n")
-print(f"更新 {path}")
-EOF
-}
-
-install_agents() {
-  local file=${1:?缺少 AGENTS.md 路径}
+install_codex_rule() {
+  local file="$HOME/.codex/AGENTS.md"
   mkdir -p "$(dirname "$file")"
-  python3 - "$ROOT" "$file" <<'EOF'
-import os, re, sys
+  python3 - "$ROOT" "$file" <<'PY'
+import re, sys
 from pathlib import Path
-
 root, path = Path(sys.argv[1]), Path(sys.argv[2])
+remote = "https://github.com/zhuud/rule/blob/master/"
 begin, end = "<!-- zhuud/rule:begin -->", "<!-- zhuud/rule:end -->"
 entry = root / "rules" / "general.mdc"
 body = entry.read_text().split("---\n", 2)[2].strip()
-body = re.sub(r"\]\((?!https?:|#)([^)\s]+)\)", lambda m: f"]({os.path.normpath(entry.parent / m.group(1))})", body)
-block = f"{begin}\n<!-- 由 {root}/scripts/install.sh 生成，修改请改源文件后重新安装 -->\n\n{body}\n{end}"
+def rewrite(match):
+    target = match.group(1)
+    fragment = ""
+    if "#" in target:
+        target, fragment = target.split("#", 1)
+    source = (entry.parent / target).resolve()
+    try:
+        relative = source.relative_to(root)
+    except ValueError:
+        return match.group(0)
+    suffix = f"#{fragment}" if fragment else ""
+    return f"]({remote}{relative.as_posix()}{suffix})"
+body = re.sub(r"\]\((?!https?:|#)([^)\s]+)\)", rewrite, body)
+block = f"{begin}\n<!-- 由 zhuud/rule/scripts/install.sh 生成，修改请改源文件后重新安装 -->\n\n{body}\n{end}"
 text = path.read_text() if path.exists() else ""
 if begin in text and end in text:
     text = text[:text.index(begin)] + block + text[text.index(end) + len(end):]
@@ -115,13 +81,82 @@ else:
     text = (text.rstrip() + "\n\n" if text.strip() else "") + block + "\n"
 path.write_text(text)
 print(f"更新 {path}")
-EOF
+PY
 }
 
-case "${1:-}" in
-  rules) install_rules "${2:-}" ;;
-  skills) install_skills "${2:-}" ;;
-  hooks) install_hooks ;;
-  agents) install_agents "${2:-}" ;;
-  *) usage ;;
-esac
+install_skills() {
+  local dst="$HOME/.agents/skills" skill name old target
+  mkdir -p "$dst"
+  for skill in "$ROOT"/skills/*/; do
+    skill=${skill%/}
+    name=$(basename "$skill")
+    sync_tree "$skill" "$dst/$name"
+    old="$HOME/.cursor/skills/$name"
+    if [ -L "$old" ]; then
+      target=$(readlink "$old")
+      if [[ "$target" == "$ROOT/skills/$name" ]]; then
+        rm "$old"
+        echo "清理旧链接 $old"
+      fi
+    fi
+  done
+}
+
+install_cursor_hooks() {
+  local dst="$HOME/.cursor/hooks"
+  mkdir -p "$dst"
+  chmod +x "$ROOT/hooks/lib.py" "$ROOT/hooks/cursor/format.py" "$ROOT/hooks/cursor/lint.py"
+  sync_file "$ROOT/hooks/lib.py" "$dst/lib.py"
+  sync_file "$ROOT/hooks/cursor/format.py" "$dst/cursor-format.py"
+  sync_file "$ROOT/hooks/cursor/lint.py" "$dst/cursor-lint.py"
+  python3 - "$HOME/.cursor/hooks.json" <<'PY'
+import json, sys
+from pathlib import Path
+path = Path(sys.argv[1])
+config = json.loads(path.read_text()) if path.exists() else {}
+config.setdefault("version", 1)
+hooks = config.setdefault("hooks", {})
+ours = ("cursor-format.py", "cursor-lint.py", "rule-format.py", "rule-lint.py")
+wanted = {"afterFileEdit": {"command": "./hooks/cursor-format.py", "timeout": 30}, "stop": {"command": "./hooks/cursor-lint.py", "timeout": 180, "loop_limit": 3}}
+for event, entry in wanted.items():
+    hooks[event] = [e for e in hooks.get(event, []) if not any(n in e.get("command", "") for n in ours)] + [entry]
+path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n")
+print(f"更新 {path}")
+PY
+}
+
+install_codex_hooks() {
+  local dst="$HOME/.codex/hooks"
+  mkdir -p "$dst"
+  chmod +x "$ROOT/hooks/lib.py" "$ROOT/hooks/codex/format.py" "$ROOT/hooks/codex/lint.py"
+  sync_file "$ROOT/hooks/lib.py" "$dst/lib.py"
+  sync_file "$ROOT/hooks/codex/format.py" "$dst/codex-format.py"
+  sync_file "$ROOT/hooks/codex/lint.py" "$dst/codex-lint.py"
+  python3 - "$dst/codex-format.py" "$dst/codex-lint.py" "$HOME/.codex/hooks.json" <<'PY'
+import json, sys
+from pathlib import Path
+format_cmd, lint_cmd, raw_path = sys.argv[1:]
+path = Path(raw_path)
+config = json.loads(path.read_text()) if path.exists() else {}
+hooks = config.setdefault("hooks", {})
+ours = ("codex-format.py", "codex-lint.py")
+def drop(groups):
+    kept = []
+    for group in groups:
+        entries = [e for e in group.get("hooks", []) if not any(n in e.get("command", "") for n in ours)]
+        if entries:
+            group = dict(group); group["hooks"] = entries; kept.append(group)
+    return kept
+hooks["PostToolUse"] = drop(hooks.get("PostToolUse", [])) + [{"matcher": "apply_patch|Edit|Write|Bash", "hooks": [{"type": "command", "command": format_cmd, "timeout": 30, "statusMessage": "格式化刚修改的文件"}]}]
+hooks["Stop"] = drop(hooks.get("Stop", [])) + [{"hooks": [{"type": "command", "command": lint_cmd, "timeout": 180, "statusMessage": "检查本次修改"}]}]
+path.parent.mkdir(parents=True, exist_ok=True)
+path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n")
+print(f"更新 {path}")
+PY
+}
+
+if [[ "$AGENT" == cursor ]]; then
+  install_cursor_rules; install_skills; install_cursor_hooks
+else
+  install_codex_rule; install_skills; install_codex_hooks
+fi

@@ -1,4 +1,4 @@
-// style-js-vue.mdc 的机械性规则由本配置强制。项目已有 ESLint 配置时以项目为准，可按需合并下列 rules。
+// style-js-ts.mdc、style-vue.mdc 的机械性规则由本配置强制。项目已有 ESLint 配置时以项目为准，可按需合并下列 rules。
 // 依赖：eslint、@eslint/js、typescript-eslint、eslint-plugin-vue（9.32 及以上）。
 import js from '@eslint/js'
 import pluginVue from 'eslint-plugin-vue'

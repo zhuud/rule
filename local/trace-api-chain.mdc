@@ -1,0 +1,55 @@
+---
+description: 接口调用链梳理。从入口追到 RPC、MySQL、ES、Redis、MongoDB、ZK、Kafka，按层级表输出，并判定是否牵连连锁；用户要梳理接口、调用链、中间件或连锁牵连时使用。不用于改代码。
+alwaysApply: false
+---
+
+# 接口调用链梳理
+
+依赖：通用规则 [general.mdc](../rules/general.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）的证据要求。一个接口一张表。批量任务逐个接口重复本流程。
+
+## 1. 调查
+
+- `TRACE-01 MUST` 从路由入口往下追同步调用：鉴权、RPC / HRPC、进程内 `B()`、缓存读写。再追异步：发消息的 topic、集群、消费者名，以及消费者读写的存储。
+- `TRACE-02 MUST` 中间件写到代码里出现的资源：MySQL 连接或库加表，ES 索引，Redis 实例加 key，MongoDB 库加集合，Kafka topic 加集群，ZK / QConf 路径。分表写分表规则。没读到的格子写「未读到」，不编造。
+- `TRACE-03 MUST` 版本分支不单独写成判断说明；分支里的调用仍列入表。
+
+## 2. 表格
+
+- `TRACE-04 MUST` 只输出一张表。列：调用链、服务、方法、资源、业务作用、是否牵连连锁。
+- `TRACE-05 MUST` 调用链用 `└` 表示上下级。父方法一行；子调用、存储、异步消费者向右缩进。同一方法的多张表，表名单独成行挂在该方法下。
+- `TRACE-06 SHOULD` QConf / ZK 的 `/server_list/{serverName}` 在入口下写一行。业务数据另有 ZK 节点时再单列。
+
+```text
+/v4/example | api | Controller.action | | 入口 | 不确认
+└ | rpc_foo | Bar.get | MySQL db_x.tb_y | 读订单 | 是
+  └ | | | tb_z | 读明细 | 不确认
+  └ 异步 | rpc_foo | OnEvent | Kafka tobase topic 1 | 发后消费 | 不确认
+```
+
+## 3. 是否牵连连锁
+
+取值只有 `是`、`否`、`不确认`。
+
+- `TRACE-07 MUST` 标 `否` 时，该行必须命中第 4 节某一条，且该条的条件全部成立。
+- `TRACE-08 MUST` 标 `是` 时，该行必须命中第 5 节某一条。
+- `TRACE-09 MUST` 未命中第 4 节，也未命中第 5 节，标 `不确认`。
+- `TRACE-10 MUST` 只能多不能少：排除条件有缺口、下游未读完、只看到主站调用、或主站与连锁都会执行，不得标 `否`。同一行同时满足第 4 节和第 5 节时标 `是`。
+- `TRACE-11 MUST` 补充口径只追加第 4 节或第 5 节的条目，不改已有条目的条件，不放宽 `TRACE-07` 到 `TRACE-10`。
+
+连锁 `app_id` 以接口所在语言的映射为准。PHP `getAppIdTypeMap` 中 type 2 为连锁：131 新氧青春 iOS、132 新氧青春 Android、107 新氧优享小程序、133 新氧大师团小程序、123 新氧青春小程序。空 `app_id` 先落到 2（新氧医美 iOS），未知 `app_id` 默认 type 1，二者都不是连锁。Go `GetAppIdTypeMap` 把 130（新氧严选小程序）标成连锁，PHP 标成平台；入口在 PHP 时以 PHP 为准。只读到 Go、或两边冲突且入口语言未定时，相关行标 `不确认`。
+
+## 4. 确认不是连锁
+
+以下条目追加在末尾。命中才允许标 `否`。
+
+1. 该节点入口条件包含 `!getAppTypeClinic` 或 `getAppType != 2`，连锁 `app_id` 不会进入；同一资源没有连锁分支读写。
+2. 同一调用点按应用拆成两套资源，本行是主站资源，且第 3 节的全部连锁 `app_id` 都改走另一资源。任一连锁 `app_id` 仍会读写本行时，本条不成立。
+
+## 5. 确认是连锁
+
+以下条目追加在末尾。命中即标 `是`。
+
+1. 已从代码证明第 3 节的某个连锁 `app_id` 会执行该节点，包括与主站共用的库、表、key、索引、topic。
+2. 节点被 `getAppTypeClinic(app_id)` 或 `getAppType(app_id) == 2` 包住，含其下游存储。
+3. 同一调用点按应用拆资源，本行是连锁资源。包括 key 含 `clinic`，以及 `web:user:unread:{uid}:{appType}:v1` 且 `appType` 来自连锁。
+4. 异步消费者仅在 `app_id` 为 131 或 132 时写入的资源。107、133、123 不套用本条。

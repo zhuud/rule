@@ -44,6 +44,20 @@ def check_description(path, fields):
         errors.append(f"{path}: description 不放链接")
 
 
+def check_rule_frontmatter(path, fields):
+    always_apply = fields.get("alwaysApply")
+    if always_apply not in {"true", "false"}:
+        errors.append(f"{path}: alwaysApply 必须是 true 或 false")
+    globs = fields.get("globs", "")
+    if not globs:
+        return
+    if "{" in globs or "}" in globs:
+        errors.append(f"{path}: globs 用逗号分隔，不使用花括号")
+    patterns = [item.strip() for item in globs.split(",")]
+    if any(not item for item in patterns):
+        errors.append(f"{path}: globs 不得包含空模式")
+
+
 def strip_code(text):
     return re.sub(r"^```.*?^```", "", text, flags=re.M | re.S)
 
@@ -82,7 +96,10 @@ def check_lint_tags(rules):
 def main():
     rules = sorted(ROOT.glob("rules/*.mdc"))
     skills = sorted(ROOT.glob("skills/*/SKILL.md"))
-    docs = rules + sorted(ROOT.glob("skills/*/*.md")) + [ROOT / "AGENTS.md"]
+    readme = ROOT / "README.md"
+    if not readme.exists():
+        errors.append("README.md: 项目说明不存在")
+    docs = rules + sorted(ROOT.glob("skills/*/*.md")) + [ROOT / "AGENTS.md", readme]
 
     for path in rules:
         text = path.read_text()
@@ -92,6 +109,7 @@ def main():
             errors.append(f"{path.relative_to(ROOT)}: 缺少 frontmatter")
             continue
         check_description(path.name, fields)
+        check_rule_frontmatter(path.name, fields)
         if fields.get("alwaysApply") == "true":
             if lines > ALWAYS_MAX_LINES:
                 errors.append(f"{path.name}: 常驻规则 {lines} 行，超过 {ALWAYS_MAX_LINES}")
