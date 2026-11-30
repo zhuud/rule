@@ -1,41 +1,30 @@
 ---
-description: MySQL 表结构规范。表名、索引、列定义、时间字段、注释与表尾，以及建表脚本和迁移脚本的区别；编写或修改 DDL、迁移脚本时使用。
+description: 设计或审查 MySQL 表、索引、存量迁移，以及为团队查库选择 MCP；
 globs: "**/*.sql, **/migrations/**"
 alwaysApply: false
 ---
 
 # MySQL 表结构规范
 
-对齐仓库既有 DDL 风格与命名习惯。破坏性变更按通用规则 [general.mdc](general.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）先确认并标 `BREAKING`。
+破坏性变更按通用规则 [general.mdc](general.mdc)（[远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）确认。
 
-## 1. 表与索引
+## 1. 新表与索引
 
-- 表名 `tb_` + snake_case；索引 `uniq_xxx` / `idx_xxx`。
-- 列一行一列，反引号包裹；`NOT NULL` 搭配 `DEFAULT`。
+- `MYSQL-01 MUST` 团队新表用 `tb_` + snake_case，唯一索引 `uniq_xxx`、普通索引 `idx_xxx`；列一行一列、标识符加反引号。使用 InnoDB，表和列注释用 `中文说明 | YYYY-MM-DD`；枚举列写清每个取值。不要仅为套用命名重命名已有对象。
+- `MYSQL-02 SHOULD` `created_at` 用 `DEFAULT CURRENT_TIMESTAMP`；`updated_at` 用 `DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`。
+- `MYSQL-03 MUST` 不允许设置 `DEFAULT CHARSET` / `COLLATE` / 字段`NULL`
+- `MYSQL-04 SHOULD` 按实际查询的过滤、连接和排序设计索引，用代表性数据及 `EXPLAIN` 核对访问路径。联合索引先看最左前缀是否匹配，不因列出现在条件中就为它单独建索引。
 
-## 2. 时间字段
 
-```sql
-`created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-`updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-```
+## 2. 团队查库：MCP 路由
 
-## 3. 注释与表尾
+先确认环境和目标库，再选下表的连接。查库请求本身不授权写入。环境不明、指定连接不可用时停止，不改走权限更大的连接。
 
-- 列和表注释：`中文说明 | YYYY-MM-DD`；枚举写全每个值的语义。
-- 表尾：`) ENGINE=InnoDB COMMENT='说明 | YYYY-MM-DD';`
-- 不写 `DEFAULT CHARSET=utf8mb4`。
-
-# MySQL MCP 路由
-
-查库先选 MCP，再写 SQL。用 MCP 工具名，不要凭默认库猜测连接。
-
-| 库 | MCP |
+| 环境 / 目标库 | MCP |
 |---|---|
-| `db_audit_system` | `mysql-product-audit-env` |
-| `db_user` | `mysql-product-user-env` |
-| 其他线上库 | `mysql-product-common-env` |
-| 测试库 | `mysql-test-env` |
+| 测试环境（含同名库） | `mysql-test-env` |
+| 生产 `db_audit_system` | `mysql-product-audit-env` |
+| 生产 `db_user` | `mysql-product-user-env` |
+| 其他生产库 | `mysql-product-common-env` |
 
-- 目标库不是该 MCP 的默认库时，SQL 写全 `库名.表名`，连接仍用上表对应的 MCP。
-- `db_user` 只走 `mysql-product-user-env`，`db_audit_system` 只走 `mysql-product-audit-env`。
+目标库不是连接的默认库时，用 `库名.表名`，不改变连接。

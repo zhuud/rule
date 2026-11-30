@@ -1,0 +1,16 @@
+---
+description: Writing, restructuring or reviewing READMEs for projects, packages and components. Exclude API comments, design documents and test specifications.
+globs: "**/README.md,**/README_*.md,**/README.*.md"
+alwaysApply: false
+---
+
+# README conventions
+
+Apply [general.mdc](general.mdc) (fallback [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)).
+
+- `README-01 SHOULD` Organize around reader tasks: what problem the project solves, who it is for, how to complete the first useful path, and where to find details or help. Not every README needs installation or API sections.
+- `README-02 SHOULD` Give the quick start its prerequisites, a minimal runnable example and an observable success result. If global and independent instances have different lifecycles, use separate examples and identify who initializes and releases them.
+- `README-03 SHOULD` Compare related APIs by the choice the reader must make: what each guarantees and what it does not. For example, a completion notification is not proof of successful execution.
+- `README-04 SHOULD` Use ordered steps for operations with dependencies. List independent settings with their default behavior; numbering must not imply execution order.
+- `README-06 SHOULD` Describe observable behavior and limits where readers make the relevant decision. Explain them fully once and link from elsewhere; retain implementation details only if they affect adoption or diagnosis.
+- `README-07 MUST` Keep examples, defaults, error semantics and verification commands consistent with the implementation. When behavior changes, check the README, API comments and tests together: explain choices and usage in the README, define contracts in comments and verify behavior in tests.

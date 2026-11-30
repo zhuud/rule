@@ -1,21 +1,19 @@
 ---
-description: 前端测试规范。Vitest 与 Vue Test Utils、组件与 composable 测试、异步断言、副作用清理、store 与网络 mock、视觉回归；编写、修改或审查前端测试时使用。
-globs: "**/*.spec.ts, **/*.test.ts, **/*.spec.tsx, **/*.test.tsx, **/*.spec.js, **/*.test.js, **/__tests__/**, **/e2e/**"
+description: 编写或审查 JS、TS 与 Vue 测试时使用，覆盖行为断言、异步与副作用、视觉回归。CI 门禁见前端工程专题。
+globs: "**/*.spec.ts, **/*.test.ts, **/*.spec.tsx, **/*.test.tsx, **/*.spec.js, **/*.test.js, **/*.spec.jsx, **/*.test.jsx, **/__tests__/**, **/e2e/**"
 alwaysApply: false
 ---
 
 # 前端测试规范
 
-依赖：[style-js-ts.mdc](style-js-ts.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-ts.mdc)）；Vue 组件规则见 [style-vue.mdc](style-vue.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-vue.mdc)）。
+依赖 [JS/TS 规则](style-js-ts.mdc)（[远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-ts.mdc)）。Vue 组件另见 [Vue 规则](style-vue.mdc)（[远程版本](https://github.com/zhuud/rule/blob/master/rules/style-vue.mdc)）。
 
-- `QA-01 SHOULD` 新增重要行为应有测试。纯函数测输入输出；composable 测状态、副作用和清理；组件测 props、events、slots、DOM 与用户交互。
-- `QA-02 SHOULD` Vite / Vue 3 默认 Vitest + Vue Test Utils；依赖真实浏览器行为、布局测量、焦点、拖拽、弹层定位时使用 Cypress Component Testing 或 Playwright。
-- `QA-03 SHOULD` 组件测试关注公共接口，不测试内部 ref、私有函数名或大快照作为唯一断言。
-- `QA-04 MUST` 断言异步更新时等待 Vue 更新和 Promise 队列：`await nextTick()`、`flushPromises()` 或等价 API。
-- `QA-06 SHOULD` composable 若注册副作用，测试卸载后清理：事件监听、定时器、watcher、请求取消。
-- `QA-07 SHOULD` store action 测成功、失败、重复触发、权限 / 租户边界和持久化边界。
-- `QA-08 SHOULD` 网络请求测试 mock service 边界或使用 MSW / 项目等价方案，不在组件测试散落底层 fetch mock。
-- `QA-09 SHOULD` 样式、主题、暗色模式、响应式布局和关键组件视觉状态用视觉回归或截图 smoke test 覆盖。
-- `QA-10 MUST` UI 改动至少运行相关测试；无法运行时在交付中说明原因和风险。
+## 行为与隔离
 
-参考：[Vue Test Utils](https://test-utils.vuejs.org/guide/)、[Vitest](https://vitest.dev/guide/)。
+- `QA-01 SHOULD` 按公开契约断言。函数测返回值与错误，store action 测实际状态转移，组件用 props、slots 或用户操作驱动，断言 DOM 或发出的事件。交互元素优先按角色和可访问名称定位。
+- `QA-02 SHOULD` 沿用项目测试栈。实际布局、焦点移动、拖拽或 hydration 影响结果时，用真实浏览器覆盖相应行为。视觉回归按受影响的主题、视口和状态选取场景。
+- `QA-04 MUST` 等待断言所需的状态。Vue DOM 更新用 `await trigger()`、`await setValue()` 或 `nextTick()`。外部请求先让 mock 成功或失败，再等待回调及渲染（如 `flushPromises()`）。浏览器断言可等待目标状态出现，禁止用固定延时猜测完成。
+- `QA-06 SHOULD` 对有副作用的 composable，卸载后再次触发事件、推进计时器或完成旧请求，断言资源已释放或状态未被改写。
+- `QA-08 SHOULD` 在既有 service 或网络边界模拟外部响应，每个用例隔离 store、mock 和时钟，支持单独运行及乱序执行。
+
+参考 [Vue Test Utils 异步更新](https://github.com/vuejs/test-utils/blob/main/docs/guide/advanced/async-suspense.md)、[Playwright 测试实践](https://github.com/microsoft/playwright/blob/main/docs/src/best-practices-js.md)。

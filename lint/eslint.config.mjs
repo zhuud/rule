@@ -1,4 +1,4 @@
-// style-js-ts.mdc、style-vue.mdc 的机械性规则由本配置强制。项目已有 ESLint 配置时以项目为准，可按需合并下列 rules。
+// JS/TS、Vue 和 Web 安全规则的〔lint〕标记对应下列检查。已有项目按需合并到其 ESLint 配置。
 // 依赖：eslint、@eslint/js、typescript-eslint、eslint-plugin-vue（9.32 及以上）。
 import js from '@eslint/js'
 import pluginVue from 'eslint-plugin-vue'
@@ -46,7 +46,7 @@ export default tseslint.config(
       'vue/no-import-compiler-macros': 'error', // VUE-04
       'vue/no-mutating-props': 'error', // VUE-06
       'vue/require-valid-default-prop': 'error', // VUE-07
-      'vue/require-explicit-emits': 'error', // VUE-08、CODE-22
+      'vue/require-explicit-emits': 'error', // VUE-08
       'vue/no-setup-props-reactivity-loss': 'error', // VUE-15
       'vue/no-side-effects-in-computed-properties': 'error', // VUE-17
       'vue/no-async-in-computed-properties': 'error', // VUE-17

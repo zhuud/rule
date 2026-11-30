@@ -1,0 +1,416 @@
+"""从安装命令验证三个客户端共用的配置保护和各自的事件格式。"""
+
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from urllib.parse import quote, unquote
+
+from check import LINK, strip_code
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class InstallerTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="rule tests ")
+        self.addCleanup(temporary.cleanup)
+        self.directory = Path(temporary.name)
+        self.env = dict(os.environ, HOME=str(self.directory), TMPDIR=str(self.directory),
+                        CLAUDE_CONFIG_DIR=str(self.directory / ".claude"),
+                        CODEX_HOME=str(self.directory / ".codex"))
+
+    def install(self, client, check=True):
+        return subprocess.run([ROOT / "scripts/install.sh", client], cwd=self.directory,
+                              env=self.env, capture_output=True, text=True, check=check)
+
+    def test_ui_fidelity_index_reaches_installed_skill_and_template(self):
+        for client, entry in (("cursor", ".cursor/rules/general.mdc"),
+                              ("claude", ".claude/rules/general.md"), ("codex", ".codex/AGENTS.md")):
+            with self.subTest(client=client):
+                self.install(client)
+                index = self.directory / entry
+                row = next(line for line in index.read_text().splitlines() if "[ui-fidelity](" in line)
+                target = unquote(row.split("[ui-fidelity](", 1)[1].split(")", 1)[0])
+                skill = index.parent / target
+                self.assertTrue(skill.is_file(), skill)
+                self.assertEqual(skill.read_bytes(), (self.directory / ".agents/skills/ui-fidelity/SKILL.md").read_bytes())
+                self.assertEqual(skill.with_name("reference.md").read_bytes(),
+                                 (ROOT / "skills/ui-fidelity/reference.md").read_bytes())
+
+    def test_ui_fidelity_can_be_copied_without_repo_rules(self):
+        bundle = self.directory / "ui-fidelity"
+        shutil.copytree(ROOT / "skills/ui-fidelity", bundle)
+        for doc in bundle.rglob("*.md"):
+            with self.subTest(doc=doc.name):
+                text = doc.read_text()
+                self.assertNotRegex(text, r"\bQA-\d+|\b[\w-]+\.mdc\b")
+                for link in LINK.findall(strip_code(text)):
+                    if link.startswith(("#", "https://", "http://")):
+                        continue
+                    target = (doc.parent / unquote(link.partition("#")[0])).resolve()
+                    self.assertTrue(target.is_relative_to(bundle.resolve()) and target.is_file(), link)
+
+    def test_invalid_settings_fail_before_replacing_files(self):
+        for client in ("cursor", "codex", "claude"):
+            with self.subTest(client=client):
+                directory = self.directory / f".{client}"
+                directory.mkdir()
+                settings = directory / ("settings.json" if client == "claude" else "hooks.json")
+                settings.write_text("{")
+                self.assertNotEqual(self.install(client, check=False).returncode, 0)
+                self.assertEqual(list(directory.iterdir()), [settings])
+                self.assertFalse((self.directory / ".agents").exists())
+                self.assertEqual(settings.read_text(), "{")
+
+    def test_optional_mcp_uses_native_config_for_selected_client(self):
+        repo = self.directory / "repo"
+        shutil.copytree(ROOT / "scripts", repo / "scripts")
+        for name in ("rules", "hooks", "skills", "lint"):
+            (repo / name).symlink_to(ROOT / name)
+        source = repo / "mcps/mcp.json"
+        source.parent.mkdir()
+        shared = {"mcpServers": {
+            "stdio": {"command": "example", "args": ["a b"], "env": {"TAG": "fixture"}, "timeout": 60},
+            "web": {"url": "https://example.invalid", "headers": {"X-Test": "fixture"}},
+            "off": {"command": "example", "disabled": True},
+        }}
+        raw = (json.dumps(shared) + "\r\n").encode()
+        self.env.pop("CLAUDE_CONFIG_DIR", None)
+        for client, dest in (("cursor", ".cursor/mcp.json"), ("claude", ".claude.json"), ("codex", ".codex/config.toml")):
+            with self.subTest(client=client):
+                if client == "codex":
+                    codex = shutil.which("codex")
+                    if sys.platform == "darwin" and codex is None:
+                        bundles = ("Codex.app/Contents/Resources/codex",
+                                   "ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex")
+                        binaries = (apps / binary for apps in (Path("/Applications"), Path.home() / "Applications")
+                                    for binary in bundles)
+                        codex = next((path for path in binaries if path.is_file() and os.access(path, os.X_OK)), None)
+                    if sys.platform == "darwin" and codex:
+                        bundled = self.directory / "Applications/Codex.app/Contents/Resources/codex"
+                        bundled.parent.mkdir(parents=True)
+                        bundled.symlink_to(codex)
+                        self.env["PATH"] = "/usr/bin:/bin"
+                target = self.directory / dest
+                target.parent.mkdir(exist_ok=True)
+                if client == "codex":
+                    target.write_text('# personal comment\nmodel = "custom"\n[mcp_servers.personal]\ncommand = "keep"\n')
+                else:
+                    target.write_text(json.dumps({"projects": {}, "mcpServers": {"off": {}, "personal": {"command": "keep"}}}))
+                command = [repo / "scripts/install.sh", client]
+                previous = target.read_bytes()
+                subprocess.run(command, env=self.env, capture_output=True, check=True)
+                self.assertEqual(previous, target.read_bytes())
+                source.write_bytes(raw)
+                if client == "codex" and codex is None:
+                    failed = subprocess.run(command, env=self.env, capture_output=True, text=True)
+                    self.assertNotEqual(failed.returncode, 0)
+                    self.assertIn("未找到 Codex CLI", failed.stderr)
+                    self.assertEqual(previous, target.read_bytes())
+                    source.unlink()
+                    continue
+                subprocess.run(command, env=self.env, capture_output=True, check=True)
+                installed = target.read_bytes()
+                if client == "cursor":
+                    self.assertEqual(installed, raw)
+                elif client == "claude":
+                    config = json.loads(installed)
+                    servers = config["mcpServers"]
+                    self.assertEqual(config["projects"], {})
+                    self.assertEqual(servers["personal"], {"command": "keep"})
+                    self.assertEqual(servers["web"], {"type": "http", **shared["mcpServers"]["web"]})
+                    self.assertEqual(servers["stdio"], {"type": "stdio", "command": "example", "args": ["a b"],
+                                                       "env": {"TAG": "fixture"}})
+                    self.assertNotIn("off", servers)
+                else:
+                    self.assertIn(b"# personal comment", installed)
+                    entries = json.loads(subprocess.check_output([codex, "mcp", "list", "--json"],
+                                                                 env=self.env, cwd=self.directory))
+                    servers = {entry["name"]: entry for entry in entries}
+                    self.assertEqual(servers["personal"]["transport"]["command"], "keep")
+                    self.assertEqual(servers["web"]["transport"]["http_headers"], {"X-Test": "fixture"})
+                    self.assertEqual(servers["stdio"]["tool_timeout_sec"], 60)
+                    self.assertFalse(servers["off"]["enabled"])
+                if client != "cursor":
+                    self.assertFalse((self.directory / f".{client}/mcp.json").exists())
+                self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+                subprocess.run(command, env=self.env, capture_output=True, check=True)
+                self.assertEqual(installed, target.read_bytes())
+                source.write_text("{")
+                self.assertNotEqual(subprocess.run(command, env=self.env, capture_output=True).returncode, 0)
+                self.assertEqual(installed, target.read_bytes())
+                source.unlink()
+
+    def test_existing_commands_and_rules_survive_reinstall(self):
+        for client in ("cursor", "codex"):
+            with self.subTest(client=client):
+                directory = self.directory / f".{client}"
+                directory.mkdir()
+                event = "stop" if client == "cursor" else "Stop"
+                foreign = {"type": "command", "command": f"/my-hooks/{client}-lint.py"}
+                if client == "cursor":
+                    entries = [foreign, {"command": "./hooks/rule-lint.py"}]
+                else:
+                    old = {"type": "command", "command": str(directory / "hooks/codex-lint.py")}
+                    entries = [{"hooks": [foreign, old]}]
+                    (directory / "AGENTS.md").write_text("# My rules\n")
+                settings = directory / "hooks.json"
+                settings.write_text(json.dumps({"custom": "keep", "hooks": {event: entries}}))
+                self.install(client)
+                installed = settings.read_bytes()
+                self.install(client)
+                self.assertEqual(settings.read_bytes(), installed)
+                config = json.loads(installed)
+                self.assertEqual(config["custom"], "keep")
+                groups = config["hooks"][event]
+                if client == "cursor":
+                    self.assertEqual(groups, [foreign, {"command": "./hooks/cursor-lint.py",
+                                                       "timeout": 180, "loop_limit": 3}])
+                    rules = directory / "rules"
+                    index = (rules / "general.mdc").read_text()
+                    topic = ROOT / "rules/style-web-engineering.mdc"
+                    self.assertIn("始终用中文沟通", index)
+                    self.assertIn(f"]({quote(str(topic))})", index)
+                    self.assertIn(f"]({quote(str(topic))}#security)", index)
+                    self.assertEqual((rules / topic.name).read_bytes(), topic.read_bytes())
+                    self.assertIn('<a id="security"></a>', topic.read_text())
+                else:
+                    self.assertEqual(len(groups), 2)
+                    self.assertEqual(groups[0], {"hooks": [foreign]})
+                    self.assertEqual(shlex.split(groups[1]["hooks"][0]["command"]),
+                                     [str(directory / "hooks/codex-lint.py")])
+                    rules = (directory / "AGENTS.md").read_text()
+                    self.assertTrue(rules.startswith("# My rules\n"))
+                    self.assertIn("始终用中文沟通", rules)
+                    self.assertEqual(rules.count("<!-- zhuud/rule:begin -->"), 1)
+                    for name in ("rules/style-go.mdc", "rules/style-web-engineering.mdc",
+                                 "skills/guide-concept/SKILL.md"):
+                        local = quote(str(ROOT / name))
+                        remote = "https://github.com/zhuud/rule/blob/master/" + name
+                        self.assertIn(f"]({local}) | [远程版本]({remote})", rules)
+                    topic = ROOT / "rules/style-web-engineering.mdc"
+                    self.assertIn(f"]({quote(str(topic))}#security)", rules)
+
+    def test_cursor_upgrade_removes_only_retired_repository_links(self):
+        rules = self.directory / ".cursor/rules"
+        rules.mkdir(parents=True)
+        retired = ("style-go-test.mdc", "style-go-io.mdc", "style-vue-lib.mdc", "style-vue-admin.mdc",
+                   "style-web-security.mdc")
+        for name in retired:
+            (rules / name).symlink_to(ROOT / "rules" / name)
+        personal = rules / "style-web-quality.mdc"
+        personal.write_text("My rule")
+        (rules / "other.mdc").symlink_to(self.directory / "other.mdc")
+
+        self.install("cursor")
+        for name in retired:
+            self.assertFalse(os.path.lexists(rules / name))
+        self.assertEqual(personal.read_text(), "My rule")
+        self.assertTrue((rules / "other.mdc").is_symlink())
+
+    def test_cursor_and_codex_edit_hooks_respect_their_stop_policy(self):
+        source = self.directory / "main.js"
+        source.touch()
+        (self.directory / "package.json").write_text("{}")
+        prettier = self.directory / "node_modules/.bin/prettier"
+        prettier.parent.mkdir(parents=True)
+        prettier.write_text('#!/bin/sh\necho formatted >> "$4"\n')
+        prettier.chmod(0o700)
+        state = self.directory / "zhuud-rule-hooks"
+
+        for client in ("cursor", "codex"):
+            directory = self.directory / f".{client}"
+            self.install(client)
+            hooks = json.loads((directory / "hooks.json").read_text())["hooks"]
+            if client == "cursor":
+                payload = {"conversation_id": "example", "file_path": source.name,
+                           "workspace_roots": [str(self.directory)]}
+                command = hooks["afterFileEdit"][0]["command"]
+            else:
+                payload = {"session_id": "example", "tool_input": {"file_path": source.name},
+                           "cwd": str(self.directory)}
+                command = hooks["PostToolUse"][0]["hooks"][0]["command"]
+            subprocess.run(shlex.split(command), input=json.dumps(payload), env=self.env,
+                           cwd=directory, text=True, check=True, capture_output=True)
+            if client == "cursor":
+                self.assertFalse(state.exists())
+            else:
+                recorded, = state.glob("*.txt")
+                self.assertEqual(recorded.read_text().strip(), str(source))
+                stop = hooks["Stop"][0]["hooks"][0]["command"]
+                result = subprocess.run(shlex.split(stop), input=json.dumps(payload), env=self.env,
+                                        cwd=directory, text=True, check=True, capture_output=True)
+                self.assertEqual(json.loads(result.stdout), {})
+                self.assertFalse(recorded.exists())
+        self.assertEqual(source.read_text().splitlines(), ["formatted", "formatted"])
+
+
+class ClaudeInstallTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.directory = Path(temporary.name)
+        self.config = self.directory / "Claude 配置"
+        self.config.mkdir()
+        self.env = dict(os.environ, HOME=str(self.directory), CLAUDE_CONFIG_DIR=str(self.config),
+                        TMPDIR=str(self.directory))
+        self.settings = self.config / "settings.json"
+
+    def install(self, check=True):
+        return subprocess.run([ROOT / "scripts/install.sh", "claude"], env=self.env,
+                              capture_output=True, text=True, check=check)
+
+    def test_rules_skills_and_existing_settings_survive_reinstall(self):
+        custom = {"type": "command", "command": "echo user"}
+        group = {"matcher": "Write", "hooks": [custom]}
+        self.settings.write_text(json.dumps({"language": "chinese", "hooks": {"PostToolUse": [group]}}))
+        self.install()
+        first = self.settings.read_bytes()
+        self.install()
+        self.assertEqual(self.settings.read_bytes(), first)
+        config = json.loads(first)
+        self.assertEqual(config["language"], "chinese")
+        self.assertEqual(config["hooks"]["PostToolUse"][0], group)
+        self.assertEqual(len(config["hooks"]["PostToolUse"]), 2)
+        self.assertEqual(len(config["hooks"]["Stop"]), 1)
+        rules = self.config / "rules"
+        index = (rules / "general.md").read_text()
+        self.assertNotIn("paths:", index)
+        self.assertIn("Follow the user's language preference", index)
+        self.assertNotIn("始终用中文沟通", index)
+        topic = ROOT / "rules/en/style-web-engineering.mdc"
+        self.assertIn(f"]({quote(str(topic))})", index)
+        self.assertIn(f"]({quote(str(topic))}#security)", index)
+        self.assertIn('<a id="security"></a>', topic.read_text())
+        self.assertFalse((rules / topic.with_suffix(".md").name).exists())
+        css = (rules / "style-css.md").read_text()
+        self.assertTrue(css.startswith('---\npaths:\n  - "**/*.css"\n  - "**/*.scss"\n'))
+        for source in (ROOT / "skills").glob("*/SKILL.md"):
+            shared = self.directory / ".agents/skills" / source.parent.name
+            self.assertEqual((shared / source.name).read_bytes(), source.read_bytes())
+            self.assertIn(quote(str(shared / source.name)), index)
+        self.assertFalse((self.config / "skills").exists())
+
+    def test_upgrade_registers_separate_format_and_lint_hooks(self):
+        old_support = self.config / "hooks/zhuud-rule"
+        old_support.mkdir(parents=True)
+        (old_support / "lib.py").symlink_to(ROOT / "hooks/lib.py")
+        (old_support / "zhuud-rule-golangci.yml").write_bytes((ROOT / "lint/golangci.yml").read_bytes())
+        hook_dir = self.config / "zhuud-rule/hooks/claude"
+        legacy = {"type": "command", "command": shlex.join(["python3", str(hook_dir / "check.py")])}
+        custom = {"type": "command", "command": "python3 /my-hooks/claude/check.py"}
+        self.settings.write_text(json.dumps({"hooks": {
+            "PostToolUse": [{"matcher": "Edit|Write", "hooks": [
+                legacy, {"type": "command", "command": shlex.join(["python3", str(hook_dir / "format.py")])},
+                custom]}],
+            "Stop": [{"hooks": [{"type": "command", "command": shlex.join(["python3", str(hook_dir / "lint.py")])}]}],
+        }}))
+        self.install()
+        self.assertFalse(old_support.exists())
+        self.assertEqual((self.config / "hooks/lib.py").read_bytes(), (ROOT / "hooks/lib.py").read_bytes())
+        hooks = json.loads(self.settings.read_text())["hooks"]
+        self.assertEqual(hooks["PostToolUse"][0], {"matcher": "Edit|Write", "hooks": [custom]})
+        self.assertEqual(len(hooks["PostToolUse"]), 2)
+        self.assertEqual(len(hooks["Stop"]), 1)
+        for event, filename in (("PostToolUse", "format.py"), ("Stop", "lint.py")):
+            command, = hooks[event][-1]["hooks"]
+            self.assertEqual(shlex.split(command["command"]), ["python3", str(self.config / "hooks" / ("claude-" + filename))])
+
+    def test_upgrade_replaces_chinese_rules_and_retains_personal_files(self):
+        rules = self.config / "rules/zhuud-rule"
+        rules.mkdir(parents=True)
+        old = "<!-- 由 zhuud/rule 生成 -->\n\n始终用中文沟通。\n"
+        (rules / "general.md").write_text(old)
+        (rules / "retired.md").write_text(old)
+        (rules.parent / "style-web-security.md").write_text(old)
+        (rules / "personal.md").write_text("My personal rule\n")
+        (rules.parent / "general.md").write_text("Personal entry\n")
+        old_hooks = self.config / "zhuud-rule"
+        old_hooks.mkdir()
+        for name in ("hooks", "lint"):
+            (old_hooks / name).symlink_to(ROOT / name)
+        old_skills = self.config / "skills"
+        old_skills.mkdir()
+        (old_skills / "guide-concept").symlink_to(self.directory / ".agents/skills/guide-concept")
+        (old_skills / "personal").mkdir()
+        (old_skills / "personal/rule.md").write_text("Personal skill\n")
+        self.install()
+        self.assertEqual((rules.parent / "general.md").read_text(), "Personal entry\n")
+        self.assertIn("Follow the user's language preference", (rules.parent / "zhuud-rule-general.md").read_text())
+        self.assertFalse((rules / "general.md").exists())
+        self.assertFalse((rules / "retired.md").exists())
+        self.assertFalse((rules.parent / "style-web-security.md").exists())
+        self.assertEqual((rules / "personal.md").read_text(), "My personal rule\n")
+        self.assertFalse(old_hooks.exists())
+        self.assertFalse((old_skills / "guide-concept").exists())
+        self.assertEqual((old_skills / "personal/rule.md").read_text(), "Personal skill\n")
+
+    def test_shared_skill_directory_is_the_only_skill_destination(self):
+        shared = self.directory / ".agents/skills"
+        shared.mkdir(parents=True)
+        self.install()
+        self.assertEqual((shared / "guide-concept").resolve(), ROOT / "skills/guide-concept")
+        self.assertFalse((self.config / "skills").exists())
+
+    def test_custom_config_can_share_the_agents_directory(self):
+        agents = self.directory / ".agents"
+        self.env["CLAUDE_CONFIG_DIR"] = str(agents)
+        self.install()
+        self.install()
+        for source in (ROOT / "skills").glob("*/SKILL.md"):
+            installed = agents / "skills" / source.parent.name / source.name
+            self.assertEqual(installed.read_bytes(), source.read_bytes())
+
+    def test_invalid_settings_remain_recoverable(self):
+        self.settings.write_text("{")
+        self.assertNotEqual(self.install(check=False).returncode, 0)
+        self.assertEqual(self.settings.read_text(), "{")
+
+    def test_edit_and_stop_hooks(self):
+        self.install()
+        # 模拟不支持软链时安装的平铺副本，通过 settings.json 中的真实入口运行。
+        hook_dir = self.config / "hooks"
+        for hook in hook_dir.glob("*.py"):
+            if hook.is_symlink():
+                content = hook.read_bytes()
+                hook.unlink()
+                hook.write_bytes(content)
+        hooks = json.loads(self.settings.read_text())["hooks"]
+        source = self.directory / "index.js"
+        source.touch()
+        (self.directory / "package.json").write_text("{}")
+        tools = self.directory / "node_modules/.bin"
+        tools.mkdir(parents=True)
+        prettier = tools / "prettier"
+        prettier.write_text('#!/bin/sh\necho formatted > "$4"\n')
+        prettier.chmod(0o700)
+        eslint = tools / "eslint"
+        report = [{"filePath": str(source), "messages": [{"severity": 2, "message": "fixture lint"}]}]
+        eslint.write_text("#!/bin/sh\necho " + shlex.quote(json.dumps(report)) + "\n")
+        eslint.chmod(0o700)
+
+        def run_hook(event, session_id, **fields):
+            payload = dict(fields, hook_event_name=event, session_id=session_id, cwd=str(self.directory))
+            command = hooks[event][0]["hooks"][0]["command"]
+            result = subprocess.run(shlex.split(command), input=json.dumps(payload), cwd=self.directory,
+                                    env=self.env, capture_output=True, text=True, check=True)
+            return json.loads(result.stdout)
+
+        self.assertEqual(run_hook("PostToolUse", "edited", tool_input={"file_path": str(source)}), {})
+        self.assertEqual(source.read_text().strip(), "formatted")
+        self.assertEqual(run_hook("Stop", "unrelated"), {})
+        blocked = run_hook("Stop", "edited", stop_hook_active=False)
+        self.assertEqual(blocked["decision"], "block")
+        self.assertIn("fixture lint", blocked["reason"])
+        self.assertEqual(run_hook("Stop", "edited", stop_hook_active=True), {})
+        self.assertFalse(any(path.is_dir() for path in hook_dir.iterdir()))
+
+
+if __name__ == "__main__":
+    unittest.main()

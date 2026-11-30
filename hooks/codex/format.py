@@ -7,15 +7,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(next(path for path in (Path(__file__).resolve().parent, Path(__file__).resolve().parent.parent) if (path / "lib.py").exists())))
-from lib import edited_paths, format_file, record_paths  # noqa: E402
+from lib import format_edited_files  # noqa: E402
 
 
 def main():
     payload = json.load(sys.stdin)
-    paths = [path for path in edited_paths(payload) if path.exists()]
-    record_paths(payload, paths)
-    for path in paths:
-        format_file(path)
+    format_edited_files(payload)
 
 
 if __name__ == "__main__":

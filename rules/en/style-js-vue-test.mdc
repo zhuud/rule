@@ -1,0 +1,19 @@
+---
+description: Use when writing or reviewing JS, TS or Vue tests. Covers behavior assertions, asynchronous work, side effects and visual regression. See the web engineering rules for CI gates.
+globs: "**/*.spec.ts, **/*.test.ts, **/*.spec.tsx, **/*.test.tsx, **/*.spec.js, **/*.test.js, **/*.spec.jsx, **/*.test.jsx, **/__tests__/**, **/e2e/**"
+alwaysApply: false
+---
+
+# Frontend testing
+
+Apply the [JS/TS rules](style-js-ts.mdc) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-js-ts.mdc)). For Vue components, also apply the [Vue rules](style-vue.mdc) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-vue.mdc)).
+
+## Behavior and isolation
+
+- `QA-01 SHOULD` Assert public contracts. Check function results and errors, and the state transitions of store actions. Drive components through props, slots or user actions and assert against the DOM or emitted events. Prefer role and accessible name to locate interactive elements.
+- `QA-02 SHOULD` Use the project's test stack. Exercise behavior in a real browser when results depend on actual layout, focus movement, dragging or hydration. For visual regressions, cover the affected themes, viewports and states.
+- `QA-04 MUST` Wait for the state the assertion needs. Await `trigger()`, `setValue()` or `nextTick()` for Vue DOM updates. For external requests, resolve or reject the mock, then wait for callbacks and rendering (e.g. with `flushPromises()`). Browser assertions can retry until the expected state appears. Never use a fixed delay to guess when work has finished.
+- `QA-06 SHOULD` For a composable with side effects, unmount it and then dispatch the event, advance the timer or settle the old request. Verify that resources were released or that the operation did not overwrite state.
+- `QA-08 SHOULD` Mock external responses at the existing service or network boundary. Isolate stores, mocks and clocks so each test can run independently and in any order.
+
+See [Vue Test Utils asynchronous updates](https://github.com/vuejs/test-utils/blob/main/docs/guide/advanced/async-suspense.md) and [Playwright testing practices](https://github.com/microsoft/playwright/blob/main/docs/src/best-practices-js.md).

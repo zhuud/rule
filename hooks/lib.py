@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import tempfile
 from collections import defaultdict
+from functools import lru_cache
 from pathlib import Path
 
 RULE_ROOT = Path(__file__).resolve().parent.parent
@@ -22,16 +23,23 @@ LOOP_LIMIT = 3
 _search_paths = os.environ.get("PATH", "").split(os.pathsep) + EXTRA_PATHS
 _gopath = os.environ.get("GOPATH")
 if _gopath:
-    _search_paths.append(str(Path(_gopath) / "bin"))
-_go = shutil.which("go", path=os.pathsep.join(_search_paths))
-if _go:
-    _result = subprocess.run([_go, "env", "GOPATH"], capture_output=True, text=True)
-    _search_paths.append(str(Path(_result.stdout.strip()) / "bin"))
+    _search_paths.extend(str(Path(part) / "bin") for part in _gopath.split(os.pathsep) if part)
 SEARCH_PATH = os.pathsep.join(_search_paths)
 
 
+@lru_cache(maxsize=None)
 def tool(name):
-    return shutil.which(name, path=SEARCH_PATH)
+    binary = shutil.which(name, path=SEARCH_PATH)
+    if binary or name != "golangci-lint":
+        return binary
+    go = shutil.which("go", path=SEARCH_PATH)
+    if go:
+        result = run([go, "env", "GOPATH"], timeout=3)
+        if result.returncode == 0:
+            paths = [str(Path(part) / "bin") for part in result.stdout.strip().split(os.pathsep) if part]
+            if paths:
+                return shutil.which(name, path=os.pathsep.join(paths))
+    return None
 
 
 def run(command, cwd=None, timeout=30):
@@ -54,14 +62,15 @@ def golangci_config(module):
         for name in GOLANGCI_CONFIGS:
             if (directory / name).exists():
                 return directory / name
-    return RULE_ROOT / "lint" / "golangci.yml"
+    bundled = Path(__file__).with_name("zhuud-rule-golangci.yml")
+    return bundled if bundled.is_file() else RULE_ROOT / "lint" / "golangci.yml"
 
 
 def session_key(payload):
     if payload.get("conversation_id"):
         return "cursor:" + str(payload["conversation_id"])
     if payload.get("session_id"):
-        return "codex:" + str(payload["session_id"])
+        return payload.get("_hook_client", "codex") + ":" + str(payload["session_id"])
     return "default"
 
 
@@ -70,32 +79,12 @@ def _state_file(payload):
     return STATE_DIR / f"{digest}.txt"
 
 
-def _resolve(raw, payload):
+def resolve_path(raw, payload):
     path = Path(str(raw).strip().strip("'\""))
     if not path.is_absolute():
         roots = payload.get("workspace_roots") or [payload.get("cwd") or os.getcwd()]
         path = Path(roots[0]) / path
     return path
-
-
-def record_paths(payload, paths):
-    if not paths:
-        return []
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
-    recorded = []
-    with _state_file(payload).open("a") as state:
-        for path in paths:
-            resolved = path if isinstance(path, Path) else _resolve(path, payload)
-            state.write(f"{resolved}\n")
-            recorded.append(resolved)
-    return recorded
-
-
-def record_file(payload):
-    raw = payload.get("file_path") or payload.get("path")
-    if not raw:
-        return None
-    return record_paths(payload, [raw])[0]
 
 
 def recorded_files(payload):
@@ -138,10 +127,20 @@ def edited_paths(payload):
         raws += re.findall(r">>?\s*([^\s;&|]+)", command)
     paths = []
     for raw in raws:
-        path = _resolve(raw, payload)
+        path = resolve_path(raw, payload)
         if path.suffix in SOURCE_SUFFIXES and path not in paths:
             paths.append(path)
     return paths
+
+
+def format_edited_files(payload):
+    paths = [path for path in edited_paths(payload) if path.is_file()]
+    if paths and payload.get("session_id"):
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        with _state_file(payload).open("a") as state:
+            state.writelines(f"{path}\n" for path in paths)
+    for path in paths:
+        format_file(path)
 
 
 def format_file(path):
@@ -181,6 +180,8 @@ def lint_message(problems):
 
 
 def lint_go(files):
+    if not files:
+        return []
     golangci = tool("golangci-lint")
     if not golangci:
         return []

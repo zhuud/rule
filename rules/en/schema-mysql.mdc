@@ -1,0 +1,29 @@
+---
+description: Use for MySQL table or index design, migrations of existing data, and team MCP selection for database queries.
+globs: "**/*.sql, **/migrations/**"
+alwaysApply: false
+---
+
+# MySQL schema conventions
+
+Confirm breaking changes under [general.mdc](general.mdc) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)).
+
+## 1. New tables and indexes
+
+- `MYSQL-01 MUST` For new team tables, use `tb_` + snake_case, `uniq_xxx` for unique indexes and `idx_xxx` for ordinary indexes. Put each column on its own line and quote identifiers with backticks. Use InnoDB and `Chinese description | YYYY-MM-DD` for table and column comments; document each enum value. Do not rename existing objects merely to impose these conventions.
+- `MYSQL-02 SHOULD` Use `DEFAULT CURRENT_TIMESTAMP` for `created_at` and `DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP` for `updated_at`.
+- `MYSQL-03 MUST` Omit `DEFAULT CHARSET`, `COLLATE` and explicit column `NULL` declarations.
+- `MYSQL-04 SHOULD` Design indexes for actual filters, joins and ordering. Verify the access path with representative data and `EXPLAIN`. Check whether the leftmost prefix of a composite index matches the query before adding a separate index for a predicate column.
+
+## 2. MCP routing for team database queries
+
+Confirm the environment and target database before selecting a connection. A query request does not authorize writes. If the environment is unclear or the designated connection is unavailable, stop rather than substituting a more privileged connection.
+
+| Environment / database | MCP |
+|---|---|
+| Test environment (including identically named databases) | `mysql-test-env` |
+| Production `db_audit_system` | `mysql-product-audit-env` |
+| Production `db_user` | `mysql-product-user-env` |
+| Other production databases | `mysql-product-common-env` |
+
+If the target is not the connection’s default database, qualify the name as `database.table` without changing the connection.

@@ -1,90 +1,69 @@
 ---
-description: 全局入口。规范用语、模块索引、需求分流、执行与设计边界、方案变化（CHG）、风险治理（RISK）和交付格式。
+description: 始终加载的入口：选择当前任务的领域规则或 Skill，并处理澄清、方案变化、风险、验证与交付；不替代领域细则。
 alwaysApply: true
 ---
 
 # 项目通用工程规则
 
-始终用中文沟通。先理解真实问题，再用符合当前代码库的最小安全改动解决。本文只放跨任务通用的约定；领域细则归属下表模块，本文不复制。
+始终用中文沟通。先理解问题，再做符合当前代码库的最小安全改动。
 
-规范用语按 RFC 2119 与 RFC 8174 解释：`MUST` / `MUST NOT` 强制，`SHOULD` / `SHOULD NOT` 默认遵守、偏离时在交付中说明原因，`MAY` 可选。中文「必须」「不得」等同 `MUST` / `MUST NOT`，「应」「默认」等同 `SHOULD`。
+大写关键词遵循 [BCP 14](https://www.rfc-editor.org/rfc/rfc8174)。`MUST` / `MUST NOT` 表示强制，`SHOULD` / `SHOULD NOT` 表示默认遵守，偏离时在交付中说明原因，`MAY` 表示可选。中文「必须」「不得」对应强制要求，「应」「默认」对应 `SHOULD`。
 
 ## 1. 模块索引
 
-Cursor 规则在 `.cursor/rules`，按文件类型或描述自动加载。Claude Code 规则在 `.claude/rules`：有文件匹配的按文件触发，入口始终加载，只按描述区分的规则不自动加载。Codex 只把入口写入 `AGENTS.md`。Skill 已安装时按描述或名称调用。未自动加载的模块先读链接，读不到再读远程版本。可同时命中多个；冲突时更具体的模块优先，但不能放宽本文的确认、风险和交付要求。
+只读当前任务命中的模块，可多选。Cursor 按文件或描述加载；Claude Code 加载入口和匹配路径的规则，纯描述专题从索引读取；Codex 安装入口到 `AGENTS.md`。Skill 按描述或名称调用。本地不可用才读远程备份。具体模块优先，但不放宽通用确认、风险和交付要求。
 
 | 任务 | 模块 | 本地不存在时 |
 |---|---|---|
+| 编写、重构或审查 README | 规则 [style-readme.mdc](style-readme.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-readme.mdc) |
 | 编写、修改或审查 Go | 规则 [style-go.mdc](style-go.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-go.mdc) |
-| 编写 Go 测试 | 规则 [style-go-test.mdc](style-go-test.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-go-test.mdc) |
-| Go 的 HTTP、数据库等外部 IO 与性能优化 | 规则 [style-go-io.mdc](style-go-io.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-go-io.mdc) |
 | 编写、修改或审查 JS、TS | 规则 [style-js-ts.mdc](style-js-ts.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-ts.mdc) |
 | 编写、修改或审查 Vue 组件 | 规则 [style-vue.mdc](style-vue.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-vue.mdc) |
 | 编写、修改或审查 CSS、Sass、Less | 规则 [style-css.mdc](style-css.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-css.mdc) |
-| Web 前端安全 | 规则 [style-web-security.mdc](style-web-security.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-web-security.mdc) |
-| 前端质量与 CI | 规则 [style-web-quality.mdc](style-web-quality.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-web-quality.mdc) |
+| 处理浏览器内容渲染、外链、凭证或文件访问 | [Web 安全章节](style-web-engineering.mdc#security) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-web-engineering.mdc#security) |
+| 前端质量与 CI、Vue 组件库发布与 SSR、中后台权限与 CRUD | 规则 [style-web-engineering.mdc](style-web-engineering.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-web-engineering.mdc) |
 | 编写前端测试 | 规则 [style-js-vue-test.mdc](style-js-vue-test.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-vue-test.mdc) |
-| 开发 Vue 组件库、发布包、monorepo 或 SSR | 规则 [style-vue-lib.mdc](style-vue-lib.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-vue-lib.mdc) |
-| 开发中后台管理系统的路由、权限、CRUD、请求层 | 规则 [style-vue-admin.mdc](style-vue-admin.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-vue-admin.mdc) |
-| 编写 MySQL 表结构、索引或迁移脚本 | 规则 [schema-mysql.mdc](schema-mysql.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/schema-mysql.mdc) |
+| 按已确认的设计实现界面或修复视觉偏差 | Skill [ui-fidelity](../skills/ui-fidelity/SKILL.md) | [远程版本](https://github.com/zhuud/rule/blob/master/skills/ui-fidelity/SKILL.md) |
+| 设计 MySQL 表、索引、迁移或选择团队查库连接 | 规则 [schema-mysql.mdc](schema-mysql.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/schema-mysql.mdc) |
 | 已有系统的功能新增、修复、重构或迁移规划 | Skill [plan-requirement](../skills/plan-requirement/SKILL.md) | [远程版本](https://github.com/zhuud/rule/blob/master/skills/plan-requirement/SKILL.md) |
 | 新项目、新产品、独立子系统或整体重建规划 | Skill [plan-project](../skills/plan-project/SKILL.md) | [远程版本](https://github.com/zhuud/rule/blob/master/skills/plan-project/SKILL.md) |
 | 概念与领域学习：是什么、怎么理解、怎么入门 | Skill [guide-concept](../skills/guide-concept/SKILL.md) | [远程版本](https://github.com/zhuud/rule/blob/master/skills/guide-concept/SKILL.md) |
 
 ## 2. 需求与澄清
 
-- 需求模糊、范围大、影响关键链路或含破坏性变更时，先拆目标、范围、影响面和成功标准，澄清后再执行。
-- 需求改动走 `plan-requirement`，项目规划走 `plan-project`。混合任务先定整体边界，再细化本期；目标明确、影响局部且可逆的小改动，简述做法与验证后直接做。
-- 只问会改变目标、业务语义、范围、兼容性或验收的问题，一次集中问。有安全默认且影响可控时说明假设后继续；阻断项写明影响和解除条件，只阻断依赖它的工作。
-- 范围扩大、目标变化或发现重大风险时，先说明影响并重新确认。破坏性变更（删字段或表、改枚举语义、改错误码、破坏性 API、不可逆迁移）执行前必须确认，交付标 `BREAKING`。
+- 目标明确、影响局部且可逆时，简述做法与验证后直接实施。需要规划时，已有系统改动用 `plan-requirement`，新项目用 `plan-project`，两者兼有时先定整体边界再细化本期。
+- 需求含糊、影响面大或涉及关键链路时，先从代码、文档和配置核实目标、范围、影响与验收条件。只就仍会改变目标、业务语义、范围、兼容性或验收的选择集中提问。局部可逆且有安全默认值时，说明假设后继续。
+- 目标变化、范围扩大或发现重大风险时，说明影响并重新确认。删表或字段、改变已有枚举或错误码的对外语义、破坏公共 API 或执行不可逆迁移前，必须取得覆盖该操作及影响范围的明确确认，交付标 `BREAKING`。有阻断时说明影响和解除条件，继续不依赖它的工作。
 
 ## 3. 执行与设计边界
 
-- 先读相关代码、测试、README、已有实现和调用链，再改。优先复用仓库已有代码、标准库、平台原生能力和已安装依赖。
-- 改动最小但完整。不做无关重构和“以后可能用到”的层；重构与功能分开。行为变化、bug 修复或风险不小时补测试。
-- 接口简单，复杂性留在模块内部。不加深包装、传话函数和无业务价值的层。
-- 简单 CRUD 不过度 DDD；复杂业务不塞进 controller 或 service。业务规则独立于框架、数据库、UI、传输协议和供应商 SDK。
-- 边界用明确数据结构：DTO 只做跨边界传输，外部模型用防腐层隔离。聚合只保护真实不变量，跨聚合不直接改彼此内部状态。
-- 更新 proto 后，若项目根目录有 `dev-tools.sh`，在项目根目录执行 `./dev-tools.sh tri -r`。
+- 从受影响的入口、调用方和测试确认现有契约；先复用本仓库、标准库、平台或已有依赖能满足需求的实现。
+- 接口只暴露调用方需要的能力。简单 CRUD 沿用现有结构，无关重构单独处理。业务不变量由拥有状态的领域代码维护，与框架、数据库和 UI 隔离。跨聚合通过其公开操作修改状态。外部协议或供应商模型与内部模型存在差异时，在边界转换，DTO 仅用于跨边界传输。
+- 修改 proto 后，若项目根目录有团队的 `dev-tools.sh`，在根目录运行 `./dev-tools.sh tri -r`。其他项目使用其约定的生成命令。核对生成差异，命令失败时报告原因和未更新的产物。
 
 ## 4. 方案变化（CHG）
 
-- `CHG-01 MUST` 方案在实现中途变化后，按当前方案回顾整条调用链再改，不按最后一句提到的函数或组件打补丁。
-  - 重走入口、路由、请求与响应类型、存储、缓存载荷、错误码与文案、配置、测试和调用方。
-  - 删掉旧方案遗留：无引用的类型、字段、常量、枚举、私有方法，无路径返回的错误码，被配置或接口下发取代的写死值，重复校验，描述旧流程的注释与文档。
-  - 命名、顺序和目录跟同模块已对齐的实现保持一致。计划文档同步改流程、文件方法、数据和验收，只保留一份当前生效方案。
+- `CHG-01 MUST` 实现中方案改变时，从实际入口沿调用链核对受影响的请求、响应、错误、存储、缓存、配置、调用方和测试。清理被替代且已无消费者的类型、分支、硬编码、注释及文档。检查旧客户端、已存数据和混合版本部署是否仍依赖旧契约，相关兼容路径保留到迁移完成。已有计划同步更新为当前方案。
 
 ## 5. 风险治理（RISK）
 
-涉及业务逻辑、配置、关键链路、状态机、迁移、并发、幂等或外部依赖时，按类型逐项评估。不假设网络、时间、顺序或外部依赖天然可靠。各模块只补充本领域的风险类型，不另立治理流程。
+- `RISK-01 MUST` 按本次变更可能触发的失败情形选择治理措施，落实到代码、测试、配置或流程。下表列出常见触发条件和可选措施。
 
-- `RISK-01 MUST` 命中下表类型时采用对应治理手段，落到代码、测试、配置或流程。
-- `RISK-02 MUST` 无法当场治理时，紧邻代码写中文 `TODO(risk)`，写明条件、影响、兜底和计划。不能用 TODO 冒充已解决；无有效兜底的不可接受风险列为阻断。
-- `RISK-03 MUST NOT` 为了更短或更快，移除输入校验、鉴权与租户隔离、注入防护、事务与幂等保护、有效错误处理、可观测性。
-- `RISK-04 MUST` 交付写明命中项、已落地治理和 `TODO(risk)`；没有则写“无额外风险”。
+| 触发条件 | 治理措施示例 |
+|---|---|
+| 并发修改同一状态、重复请求、多步写入部分成功 | 用同步或原子更新保护不变量，用幂等键识别重复操作，用事务或补偿处理部分成功 |
+| 新增外部输入、访问主体或敏感字段 | 在信任边界校验输入、鉴权并检查租户范围，对入库参数和日志分别采用参数化与脱敏 |
+| 批量增长、慢依赖或重试堆积 | 限制单批数量、并发、等待时间及重试次数 |
+| 关键操作失败后难以定位或关联 | 在处理失败的边界保留可关联的日志、指标或 trace |
+| 新旧版本并存、迁移、依赖升级 | 检查读写兼容、恢复路径、依赖版本和已知漏洞 |
+| 涉及业务日、截止时间或跨时区 | 明确业务时区与区间端点，验证临界时刻和适用的夏令时转换 |
 
-| 类型 | 典型场景 | 治理 |
-|---|---|---|
-| 状态与一致性 | 竞态、重复触发、重试、跨表部分成功、非法状态 | 原子更新、幂等键、唯一索引、事务、补偿与对账 |
-| 输入与安全 | 空值、越界、非法枚举、越权、注入、敏感泄露 | 边界校验、快速失败、鉴权、租户隔离、参数化、脱敏、审计 |
-| 容量与可用性 | 大批量、热点 key、慢 SQL、依赖抖动、超时堆积、级联失败 | 批查批写、分页、索引、内存上界、超时、限流、熔断、退避、降级 |
-| 可观测性 | 故障难复现、链路不透明 | 结构化日志、指标、trace、告警 |
-| 发布与供应链 | 新旧版本并存、配置变更、迁移、依赖漂移、已知漏洞 | 向后兼容、开关、灰度、回滚预案、锁定版本、漏洞扫描、最小依赖 |
-| 时间与环境 | 跨时区、截止边界、夏令时 | 存 UTC 或带时区、明确边界、边界测试 |
-
-```text
-OK:  TODO(risk): Publish 失败时本地已扣库存。条件：Save 成功但发件失败。影响：超卖。兜底：对账任务补偿。计划：事务发件箱。
-BAD: TODO: handle retry
-```
+- `RISK-02 MUST` 可延期风险在相关代码旁写中文 `TODO(risk)`（无可注释代码时记入变更记录），写明触发条件、影响、有效兜底和后续计划。不可接受且无有效兜底的风险列为阻断，不以 TODO 放行。
+- `RISK-03 MUST NOT` 仅为缩短代码或加速，移除输入校验、鉴权与租户隔离、注入防护、事务与幂等保护、错误处理或必要的可观测性。
+- `RISK-04 MUST` 变更交付时报告命中风险、已落实的控制和未关闭的 `TODO(risk)`；无命中时简记“无额外风险”。
 
 ## 6. 证据、验证与交付
 
-- 区分已查证事实、推断、建议和待验证假设。引用实际读过的文件和符号；拟新增的文件与方法标明，不编造路径、行号、接口、性能或运行结果。
-- 能跑测试、lint、构建就跑；关键链路的相关测试必须运行，跑不了说明原因。
-- 验证结果标明层级（静态阅读、Mock、真实依赖、目标环境）和状态（通过、失败、未执行）。构建通过不等于业务可用，代码存在不等于线上已验证。
-
-交付按以下顺序，回答短、准、可执行：
-
-1. 变更摘要：做了什么、为什么、影响范围
-2. 风险与治理：按 `RISK-04` 写
-3. 改动文件：可点击链接、行数、对应作用；破坏性变更标 `BREAKING`
+- 区分事实、推断、建议和待验证假设。引用读过的文件或符号，拟新增的文件或方法标为计划。
+- 行为变化、缺陷修复或重大风险应有能区分预期行为与故障的测试，现有用例未覆盖时补充。运行项目中与改动相关且可执行的测试、lint 和构建。关键链路必须运行相关测试，受环境或依赖阻断时说明原因和未验证范围。
+- 交付先写变更目的、结果、影响及验证，再按 `RISK-04` 报告风险。有文件改动时，必须附可点击的文件链接、行号和改动作用。验证注明执行的命令或检查、层级（静态、Mock、真实依赖或目标环境）和状态（通过、失败或未执行），结论限于实际覆盖的范围。

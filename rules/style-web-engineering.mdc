@@ -1,0 +1,98 @@
+---
+description: 设计或审查浏览器安全、前端质量与 CI、组件库发布、Vue SSR 或中后台权限与 CRUD 时使用。组件、样式和测试写法见对应文件规则。
+alwaysApply: false
+---
+
+# 前端工程专题
+
+依赖 [JS/TS 规则](style-js-ts.mdc)（[远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-ts.mdc)）。涉及 Vue 时参见 [Vue 规则](style-vue.mdc)（[远程版本](https://github.com/zhuud/rule/blob/master/rules/style-vue.mdc)）。
+
+## 浏览器安全 <a id="security"></a>
+
+- `SAFE-01 MUST`〔lint〕默认用文本插值或 `textContent` 展示外部数据，确需渲染 HTML 时只接受受信内容或经 HTML 消毒的结果（lint 仅提示 `v-html`）。
+- `SAFE-02 MUST NOT` 将不可信输入编译成模板、脚本或事件处理器。可选样式映射为预设 class 或经校验的属性值。
+- `SAFE-03 MUST`〔lint〕新窗口链接带 `rel="noopener noreferrer"`，模板检查由 `vue/no-template-target-blank` 执行。
+- `SAFE-04 MUST NOT` 将服务端密钥、私有令牌或仅供内部使用的地址放入前端源码、静态资源或客户端环境配置。
+- `SAFE-05 SHOULD` 展示或复制敏感字段时，只披露当前用户获准且任务所需的内容。异步剪贴板在安全上下文调用，并处理权限拒绝。日志、埋点和错误上报排除凭证、未脱敏的个人标识和完整响应。
+- `SAFE-06 MUST` 向指定窗口发送敏感数据时设置精确的 `targetOrigin`。处理消息前校验 `origin` 与数据结构，若协议绑定窗口还须匹配 `source`。不受信 iframe 按需限制 sandbox 和权限。
+- `SAFE-07 SHOULD` 新增脚本或 HTML 写入点时核对已部署的 CSP 和 Trusted Types。固定内容的外部脚本或样式可用 SRI 校验完整性。
+- `SAFE-12 SHOULD` 会话 cookie 使用 `HttpOnly`、`Secure`，按登录流程选择 `SameSite`。浏览器必须持有的 access token 优先短期驻留内存，refresh token 不放入 Web Storage，按认证服务约定轮换。
+- `SAFE-13 MUST` Cookie 鉴权的写操作使用 POST 等有写入语义的方法，并由服务端验证 CSRF 防护。优先复用框架校验。若按来源防护，须精确匹配可信 origin，缺失时拒绝或要求其他有效校验。
+- `SAFE-14 MUST` 用户可控的链接和重定向目标按可信基址用 `URL` 解析，拒绝无效地址和未允许的协议。仅限站内时还须比对解析后的 `origin`。
+- `SAFE-15 MUST` 上传由服务端校验权限、大小与允许的文件类型，客户端 MIME 和扩展名不能单独作为依据。受限下载、预览和导出按对象与数据范围授权，下载文件名须清理。本地 Blob URL 用完后释放，远程临时链接由签发方控制有效期。
+
+[Vue 安全指南](https://vuejs.org/guide/best-practices/security.html) · [URL 标准](https://url.spec.whatwg.org/) · [OWASP CSRF 防护](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html) · [OWASP 文件上传](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html)
+
+## 质量与 CI <a id="quality"></a>
+
+- `BASE-03 SHOULD` Vue 3 + TS 项目启用严格类型检查，沿用覆盖脚本、SFC 和样式的项目 lint 配置。
+- `BASE-04 MUST` CI 执行项目适用的 lint、单测、类型检查和生产构建，任一失败即阻止合并。Vite 仅转译 TypeScript，Vue SFC 的类型检查可用 `vue-tsc`。
+- `BASE-08 SHOULD` 跨包修改先用 workspace 现有脚本检查受影响包，合并前运行根级检查。
+- `BASE-11 MUST` 提交与包管理器匹配的 lockfile，CI 使用锁定安装，清单与锁不符即失败，如 `npm ci` 或 `pnpm install --frozen-lockfile`。
+- `QA-11 SHOULD` 优化前以 profile、构建分析或实测指标定位瓶颈，改后按相同页面、数据量和条件复测。后台优先测表格首屏和关键操作。
+  - 对外页面按移动端、桌面端分别看真实访问的 p75。LCP ≤ 2.5 s、INP ≤ 200 ms、CLS ≤ 0.1 为良好，实测样本不足时只报告实验室回归结果。
+- `QA-12 SHOULD` 按已测瓶颈选措施。长列表渲染用分页或虚拟化，首屏下载过多时延迟加载非首屏重模块，重复排序或创建 formatter 时按依赖缓存。
+- `UI-22 SHOULD` 多语言或统一文案沿用项目资源与回退语言。按展示 locale 用 `Intl` 或项目工具格式化数值和日期，金额指定币种，跨时区日期指定展示时区。
+- `QA-14 SHOULD` 引入依赖前检查维护状态、许可证和安全记录，并按使用场景核对打包体积、tree-shaking 和 SSR 兼容性。
+
+客户端产物检查与依赖审计见[构建产物与发布检查](#build)。参考 [Vite 类型检查](https://github.com/vitejs/vite/blob/main/docs/guide/features.md#transpile-only)、[npm ci](https://docs.npmjs.com/cli/v11/commands/npm-ci)、[Web Vitals](https://web.dev/articles/vitals)。
+
+## 组件库与包发布 <a id="packages"></a>
+
+- `CODE-29 MUST` workspace 包通过公开入口互相引用。仅测试或约定的内部接口可访问其他包的实现。
+- `CODE-32 SHOULD` 公共组件的默认值、事件、插槽参数、样式 token 或可访问性行为变更时，同步受影响的文档、示例和契约测试。
+- `QA-15 MUST` npm 发布包声明 `name` 和 `version`。引入或调整 `exports` 时，兼容版本须保留已支持的子路径。声明的入口、模块格式和类型均须解析到发布包内的文件。
+- `QA-16 MUST` 宿主提供 Vue 时，用 `peerDependencies` 声明兼容范围并从库产物排除 Vue 运行时。配置 `sideEffects` 时保留消费方需要的 CSS 等副作用。
+- `QA-17 SHOULD` 把实际发布的 tarball 装进独立消费项目，从公开入口验证导入、类型与样式。按承诺的能力验证 SSR、按需加载或 tree-shaking。
+
+## 构建产物与发布检查 <a id="build"></a>
+
+- `QA-18 MUST` 审查客户端构建时，核对环境变量前缀、编译期替换和静态资源复制所暴露的值，并检查最终产物。Vite 对应 `envPrefix`、`define` 和 `publicDir`。
+- `QA-19 MUST` 公共 API 新增、废弃、破坏性变更或默认行为变化须记入发布记录。按项目版本策略发布，影响旧用法时给迁移路径。
+- `QA-21 MUST` CI 审计锁定依赖的已知漏洞。高危及以上阻止合并，豁免须记录影响范围、理由和复查期限。
+
+## SSR 与插件 <a id="ssr"></a>
+
+- `STATE-19 MUST` 为每个 SSR 请求创建独立的 app 及其 router、store。请求凭证、租户、语言等可变数据仅保存在该请求的上下文。
+- `STATE-20 MUST` SSR 可达的模块初始化与渲染代码只用服务端可用的 API。浏览器专有调用放入客户端生命周期或平台适配层。
+- `STATE-21 MUST` 服务端 HTML 和客户端首次渲染使用一致的输入。时间、随机 ID 或本地时区影响首屏时，复用服务端初值或挂载后展示。
+- `STATE-22 MUST` 仅向 HTML 序列化当前用户有权查看且水合所需的状态，按嵌入位置转义。排除凭证、私有配置和内部错误栈。
+- `STATE-23 SHOULD` 插件按传入的 app 注册，避免进程级“已安装”标志跳过后续 app。指令在卸载时释放自己创建的 DOM 监听与 observer。
+
+依据见 [Node.js 包入口](https://nodejs.org/api/packages.html#package-entry-points)、[Vite 库模式](https://vite.dev/guide/build.html#library-mode)、[Vue SSR](https://vuejs.org/guide/scaling-up/ssr.html)。
+
+## 中后台应用 <a id="admin"></a>
+
+### 路由与权限域
+
+- `ADMIN-03 SHOULD` 持久化偏好按用户及适用租户隔离，旧格式迁移或回落默认值。
+- `ADMIN-04 SHOULD` 复用已有布局和路由入口。集中声明菜单与守卫共用的路由元数据类型和语义。
+- `ADMIN-05 MUST` 后端下发菜单或路由时，在边界校验并将页面标识映射到本地已注册组件。
+- `ADMIN-06 MUST` 显式声明公开路由。守卫等待权限就绪，对加载失败、拒绝访问、会话失效分别结束导航或转向可达页面，避免重定向循环。
+- `ADMIN-07 MUST` 后端逐请求验证身份、操作与目标数据范围，包括适用的租户和行级限制。前端按同一权限语义控制菜单、路由和按钮。
+- `ADMIN-08 MUST` 退出、切换租户或权限收缩时，移除失效的动态路由并作废旧权限域的标签页、KeepAlive 和数据缓存。
+
+### 列表与编辑
+
+- `ADMIN-09 MUST` 离页、关闭标签或切换记录前，对未保存的修改执行离开确认、草稿保存或明确的丢弃策略。
+- `ADMIN-11 SHOULD` 筛选、排序和分页各有单一来源。查询条件变更时重置页码或游标，翻页保留条件。需要分享或回退时，只将非敏感条件写入 URL。
+- `ADMIN-12 MUST` 用稳定主键标识表格行。刷新、筛选或权限变化后，重算受影响的选择、展开、编辑与批量操作范围。
+- `ADMIN-13 MUST` 替换列表只接收当前查询与页的响应。追加列表按当前查询和页码或游标归并，避免旧页混入、重复或乱序。
+- `ADMIN-14 SHOULD` 区分加载、空结果、无权限和请求失败。可重试的失败保留查询条件。
+- `ADMIN-15 SHOULD` 仅开放任务所需且获授权的批量操作，高影响操作先显示范围与数量，不可逆操作须确认。部分成功时分项反馈，仅重试可安全重放的失败项。
+- `ADMIN-17 MUST` 每次打开或切换记录时建立独立表单。只读模式禁用写入，可编辑模式仅提交允许修改的字段。
+- `ADMIN-18 MUST` 保存失败保留输入并映射服务端字段错误。保存成功按服务端结果更新，乐观更新失败时回滚或重新取数。
+
+### 会话与请求
+
+- `ADMIN-20 MUST` 在请求层统一处理凭证、响应结构与错误，向页面提供领域操作。按鉴权契约识别会话过期，权限不足的 403 直接反馈。
+- `ADMIN-21 MUST` 同一会话的并发刷新合并为一次，刷新调用跳过刷新拦截器。失效会话清理登录态，迟到的结果只能作用于原会话。每个原请求最多重放一次，写入须有安全重放契约。
+- `ADMIN-24 MUST` 生产包排除 Mock 实现。开发、测试、演示用的 Mock 响应与真实接口共用类型或自动校验结构。
+
+### 配置化页面
+
+- `ADMIN-28 SHOULD` 图表随容器尺寸与主题更新，标明数据单位并区分空结果与错误。加载和释放遵循组件生命周期。
+- `ADMIN-29 MUST` 标明生成来源、命令和手改边界。可再生成的文件通过 schema、模板或扩展点定制。
+- `ADMIN-30 SHOULD` 重复的表格或表单结构使用类型化 schema，复杂行为留在可测试的业务代码。持久化配置升级时兼容旧格式，或用旧版 fixture 验证迁移。
+
+依据见 [Vben Admin 路由与菜单生成](https://github.com/vbenjs/vue-vben-admin/blob/main/packages/effects/access/src/accessible.ts)、[Vue Router 元信息](https://router.vuejs.org/guide/advanced/meta.html)、[OWASP 授权](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)。
