@@ -6,7 +6,7 @@ alwaysApply: false
 
 # Vue 3 components and reactivity
 
-Apply [general.mdc](general.mdc) (fallback [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)) and the JS/TS baseline in [style-js-ts.mdc](style-js-ts.mdc) (fallback [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-js-ts.mdc)).
+Apply [general.mdc](general.mdc) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)) and the JS/TS baseline in [style-js-ts.mdc](style-js-ts.mdc) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-js-ts.mdc)).
 
 ## Single-file components and their contracts
 
@@ -17,24 +17,24 @@ Apply [general.mdc](general.mdc) (fallback [remote copy](https://github.com/zhuu
 - `VUE-05 SHOULD` Prefer type-based props and emits in TS. Use a runtime declaration when the component needs a custom validator.
 - `VUE-06 MUST`〔lint〕 Emit an event to ask the parent to update a prop. Never reassign a prop. Allow nested mutation only in tightly coupled components with an explicit project contract and a corresponding lint exception.
 - `VUE-07 MUST`〔lint〕 Use factories for object and array defaults in runtime declarations and `withDefaults`. Vue 3.5+ evaluates destructured prop defaults per instance.
-- `VUE-08 MUST`〔lint〕 Declare emitted events explicitly (lint checks the declaration) and type event arguments in TS components. Use emits for notifications and function props when the caller supplies a result.
+- `VUE-08 MUST`〔lint〕 Declare emitted events explicitly (lint checks the declaration) and type event arguments in TS components. Use emits for ordinary notifications. A function prop is acceptable when the component needs a return value from the caller.
 - `VUE-09 SHOULD` Keep parent and child on the same model value. Prefer `defineModel` on Vue 3.4+ and use `modelValue` with `update:modelValue` on earlier versions.
 - `VUE-11 SHOULD` Forward relevant `$attrs` and listeners to the actual control in wrappers and multi-root components. Disable automatic inheritance when redirecting attributes.
 - `VUE-12 SHOULD` Extend structure through named, typed slot props. Reserve `defineExpose` for needed commands such as `focus` and keep mutable state private.
 - `VUE-13 SHOULD` Reflect disabled, loading, readonly and error states in interaction, styling and accessibility attributes.
 - `CODE-20 MUST`〔lint〕 Use multi-word names for user components except the root `App`.
-- `CODE-21 SHOULD` Follow the project’s SFC filename convention, defaulting to PascalCase.
+- `CODE-21 SHOULD` Follow the project's SFC filename convention, defaulting to PascalCase.
 
 ## Reactivity and templates
 
 - `VUE-15 MUST`〔lint〕 Use a getter, ref or reactive property access for live values. Vue 3.5+ tracks destructured props within the same `<script setup>`. Pass a getter to `watch` or a composable that needs updates.
 - `VUE-16 SHOULD` Use `shallowRef` when deep proxying is costly and the data is replaced as a whole. Use `markRaw` for third-party objects that must retain their original instance.
-- `VUE-17 MUST`〔lint〕 Use `computed` for pure, synchronous derivation. Keep requests and state writes out of template rendering.
-- `VUE-18 MUST` Discard stale results when a watcher is invalidated. Register Vue 3.5+ `onWatcherCleanup` before the first `await`. Earlier versions support the callback’s `onCleanup` parameter.
+- `VUE-17 MUST`〔lint〕 Limit `computed` to pure, synchronous derivation. Keep requests and state writes out of template rendering.
+- `VUE-18 MUST` Discard stale results when a watcher is invalidated. Register Vue 3.5+ `onWatcherCleanup` before the first `await`. Earlier versions support the callback's `onCleanup` parameter.
 - `VUE-21 SHOULD` Read reactive inputs inside the tracking context of a `useXxx` composable (`toValue` on Vue 3.3+). Expose read-only state and mutation or cancellation commands as needed, or return a promise for a one-shot result.
-- `VUE-25 MUST`〔lint〕 Give `v-for` items stable keys unique among siblings. Do not key by index when insertion, removal, filtering or reordering can change an item’s position.
+- `VUE-25 MUST`〔lint〕 Give `v-for` items stable keys unique among siblings. Do not key by index when insertion, removal, filtering or reordering can change an item's position.
 - `VUE-26 MUST NOT`〔lint〕 combine `v-if` and `v-for` on one element. Filter the list first or put the condition on a wrapper.
-- `VUE-28 SHOULD` Handle numeric conversion, empty values and trimming according to the form contract.
+- `VUE-28 SHOULD` Handle numeric conversion, empty values and trimming according to the business contract.
 - `VUE-29 SHOULD` Preserve the component instance or cache form values when inputs must survive conditional rendering. If the focused element becomes hidden, move focus to an available control and restore it after redisplay when needed.
 
 ## Effects, concurrency and recovery
@@ -43,16 +43,16 @@ Apply [general.mdc](general.mdc) (fallback [remote copy](https://github.com/zhuu
 - `STATE-02 MUST` Choose duplicate suppression, latest-wins, queuing or concurrent execution for repeatable actions.
 - `STATE-03 MUST` Let only current operations update results, errors or loading, including in `finally`. Prefer cancelling stale requests when the underlying API supports it.
 - `STATE-05 MUST` Handle async failures or document a justified fallback. Present and log each failure at the appropriate layers without duplicate reports or silent catches.
-- `STATE-07 MUST` Prevent duplicate effects for critical writes. Retry according to the idempotency contract with backoff, an attempt limit and a cancellation condition.
+- `STATE-07 MUST` Prevent duplicate effects for critical writes. When retries are allowed, follow the idempotency contract with backoff, an attempt limit and a cancellation condition.
 - `STATE-09 MUST` Roll back or resynchronize failed optimistic updates. Surface partial success, failed rollback and server-corrected results.
 
 ## Routing and Pinia
 
-- `STATE-11 MUST` Watch only route fields that drive the current behavior.
-- `STATE-12 SHOULD` Prefer named routes or the project’s typed route helpers. Handle allow, redirect, cancellation and error paths in asynchronous guards.
+- `STATE-11 MUST` Watch only the route params or fields that drive the current behavior.
+- `STATE-12 SHOULD` Prefer named routes or the project's typed route helpers. Handle allow, redirect, cancellation and error paths in asynchronous guards.
 - `STATE-14 SHOULD` Keep shared or cross-page state in `useXxxStore`. Keep one-off form and dialog state in the component.
 - `STATE-15 MUST` Create Option Store state with a function, return reactive state from Setup Stores and keep getters pure.
-- `STATE-16 MUST` Use `storeToRefs` to destructure reactive state or getters. Actions can be destructured directly.
+- `STATE-16 MUST` Use `storeToRefs` when destructured store state or getters must stay reactive. Actions can be destructured directly.
 - `STATE-17 MUST NOT` put runtime objects such as DOM nodes, routers, promises or third-party instances in an ordinary business store. A dedicated runtime store must clean up its resources.
 
 [Vue destructured props](https://vuejs.org/guide/components/props.html#passing-destructured-props-into-functions) · [Watcher cleanup](https://vuejs.org/guide/essentials/watchers.html#side-effect-cleanup)

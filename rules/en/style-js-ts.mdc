@@ -6,14 +6,14 @@ alwaysApply: false
 
 # JavaScript and TypeScript
 
-Apply [general.mdc](general.mdc) (fallback [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)). The 〔lint〕 tag identifies conditions the configuration can check. Verify the remaining conventions in review. For browser input, external links, cross-window communication, credentials or file handling, apply the [web security rules](style-web-engineering.mdc#security) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-web-engineering.mdc#security)).
+Apply [general.mdc](general.mdc) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)). The 〔lint〕 tag identifies conditions the configuration can check. Verify the remaining conventions in review. For browser input, external links, cross-window communication, credentials or file handling, apply the [web security rules](style-web-engineering.mdc#security) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-web-engineering.mdc#security)).
 
 ## Toolchain and generated code
 
 - `BASE-01 MUST` Use the declared package manager, lockfile and Node version. Exclude changes to configuration, locks or generated files caused solely by the local environment.
-- `BASE-02 MUST` Run the project’s checks for the affected code. Use existing equivalent checks when there is no shared script.
+- `BASE-02 MUST` Run the project's checks for the affected code. Use existing equivalent checks when there is no shared script.
 - `BASE-05 MUST NOT`〔lint〕 suppress errors with `@ts-ignore`, an unexplained `@ts-expect-error` or a file-wide ESLint disable. Name the rule and reason for a local exception.
-- `BASE-06 SHOULD` Follow project formatting. Default to the team’s StandardJS style (two spaces, single quotes, no semicolons, camelCase) and avoid unused variables and implicit globals.
+- `BASE-06 SHOULD` Follow project formatting. Default to the team's StandardJS style (two spaces, single quotes, no semicolons, camelCase) and avoid unused variables and implicit globals.
 - `BASE-07 MUST` Regenerate tracked artifacts with their scripts. Ignore untracked artifacts in `.gitignore` and generate them in development or CI. Include auto-import declarations in tsconfig.
 - `BASE-10 SHOULD` Enable `noUncheckedIndexedAccess`, `noImplicitOverride` and `noFallthroughCasesInSwitch` alongside `strict` in new TS projects.
 
@@ -24,7 +24,7 @@ Apply [general.mdc](general.mdc) (fallback [remote copy](https://github.com/zhuu
 - `CODE-03 MUST` Validate external values when code first relies on their shape. Type declarations, `as T` and `satisfies` operate only at compile time.
 - `CODE-05 SHOULD` Use discriminated or literal unions for mutually exclusive states. Distinguish omission (`undefined`) from explicit business-level absence (`null`) according to the existing contract.
 - `CODE-08 MUST NOT`〔lint〕 use `!` to mask a nullable value. Limit non-null assertions to references guaranteed to exist at that lifecycle point.
-- `CODE-09 MUST`〔lint〕 Default to `const`, use `let` for reassignment and avoid `var`.
+- `CODE-09 MUST`〔lint〕 Default to `const`, use `let` for reassignment and never use `var`.
 - `CODE-10 MUST`〔lint〕 Use `===` or `!==`. Allow `== null` and `!= null` only to check null and undefined together.
 
 ## Runtime, asynchronous work and errors
@@ -33,7 +33,7 @@ Apply [general.mdc](general.mdc) (fallback [remote copy](https://github.com/zhuu
 - `CODE-12 MUST`〔lint〕 Treat caught values and promise rejection reasons as `unknown`. Narrow them with an error guard before passing them to UI or logs.
 - `CODE-13 MUST NOT`〔lint〕 use `eval`, `new Function` or string timers, or extend native prototypes.
 - `CODE-14 MUST`〔lint〕 Throw `Error` or a subclass so callers can recognize the error type.
-- `STATE-10 MUST NOT`〔lint〕 commit debugging output such as `console.log`. Use the project’s logging or error reporting for production diagnostics.
+- `STATE-10 MUST NOT`〔lint〕 commit debugging output such as `console.log`. Use the project's logging or error reporting for production diagnostics.
 
 ## Naming and modules
 
@@ -41,7 +41,7 @@ Apply [general.mdc](general.mdc) (fallback [remote copy](https://github.com/zhuu
 - `CODE-17 SHOULD` Name values for their domain meaning and handlers for their actions, e.g. `handleSubmit`. Default route directories and ordinary TS filenames to kebab-case.
 - `CODE-23 MUST`〔lint〕 Mark type-only dependencies with `import type` or inline `type`.
 - `CODE-24 MUST NOT`〔lint〕 repeat imports from one path when the bindings can be combined.
-- `CODE-26 MUST NOT` start business side effects at import time except in application, polyfill, style or explicit registration entry points.
+- `CODE-26 MUST NOT` start business side effects at import time except in application entry points, polyfills, style entry points and explicit registration modules.
 - `CODE-27 SHOULD` Keep code that changes together in the same domain. Extract shared code when another domain actually uses it. Default to named exports in TS modules and reserve `index.ts` for public interfaces.
 - `CODE-28 MUST` Remove runtime dependency cycles. Use type imports when only types are shared.
 - `CODE-31 SHOULD` Explain invariants, compatibility conditions and tradeoffs in Chinese when commenting on business logic. Preserve API and protocol names. Give ordinary TODOs an owner, trigger and plan.

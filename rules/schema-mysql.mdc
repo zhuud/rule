@@ -1,5 +1,5 @@
 ---
-description: 设计或审查 MySQL 表、索引、存量迁移，以及为团队查库选择 MCP；
+description: 设计或审查 MySQL 表、索引、存量迁移，以及为团队查库选择 MCP。DAO 与 ORM 代码写法见对应语言规则。
 globs: "**/*.sql, **/migrations/**"
 alwaysApply: false
 ---
@@ -12,9 +12,8 @@ alwaysApply: false
 
 - `MYSQL-01 MUST` 团队新表用 `tb_` + snake_case，唯一索引 `uniq_xxx`、普通索引 `idx_xxx`；列一行一列、标识符加反引号。使用 InnoDB，表和列注释用 `中文说明 | YYYY-MM-DD`；枚举列写清每个取值。不要仅为套用命名重命名已有对象。
 - `MYSQL-02 SHOULD` `created_at` 用 `DEFAULT CURRENT_TIMESTAMP`；`updated_at` 用 `DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`。
-- `MYSQL-03 MUST` 不允许设置 `DEFAULT CHARSET` / `COLLATE` / 字段`NULL`
+- `MYSQL-03 MUST` 新表的每一列都显式声明为 `NOT NULL`，需要默认值时使用 `DEFAULT`。不指定 `DEFAULT CHARSET` 或 `COLLATE`。
 - `MYSQL-04 SHOULD` 按实际查询的过滤、连接和排序设计索引，用代表性数据及 `EXPLAIN` 核对访问路径。联合索引先看最左前缀是否匹配，不因列出现在条件中就为它单独建索引。
-
 
 ## 2. 团队查库：MCP 路由
 

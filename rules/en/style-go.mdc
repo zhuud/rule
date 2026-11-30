@@ -8,7 +8,7 @@ alwaysApply: false
 
 ## 0. Applying these rules
 
-Apply [general.mdc](general.mdc) (fallback [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)).
+Apply [general.mdc](general.mdc) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)).
 
 Apply these conventions to handwritten code within Go, standard library and existing public API contracts. Regenerate generated files from their definitions. External bindings keep their required names, signatures and layouts. For unlisted cases consult Effective Go and Go Code Review Comments. Uber Go Style provides additional guidance.
 
@@ -17,7 +17,7 @@ Apply these conventions to handwritten code within Go, standard library and exis
 ## 1. Tooling (TOOL)
 
 - `TOOL-01 MUST`〔lint〕 Format with `gofmt -s` and `goimports`. Before committing, require a clean `golangci-lint fmt --diff` and passing results from both `golangci-lint run` and `go vet ./...`.
-- `TOOL-02 MUST` Gate merges on formatting, lint and `go test ./...`. On a race-supported runner with cgo enabled and the required C toolchain, also require `go test -race ./...` to pass. On other platforms run regular tests and report the race check as unexecuted.
+- `TOOL-02 MUST` Gate merges on formatting, lint and `go test ./...`. On a race-supported runner with cgo enabled and the required C toolchain, also require `go test -race ./...` to pass. On other platforms run regular tests and report the race check as not run.
 - `TOOL-03 SHOULD` For published libraries with a declared platform support matrix, compile for every supported platform in CI.
 - `TOOL-04 SHOULD` For libraries with performance commitments, run critical benchmarks against the baseline in CI and block regressions beyond the threshold.
 - `TOOL-05 SHOULD` Run `govulncheck ./...` in CI. Block reachable vulnerabilities or record the reason for an exemption.
@@ -26,13 +26,13 @@ Apply these conventions to handwritten code within Go, standard library and exis
 
 - `NAME-01 MUST`〔lint〕 Use MixedCaps for identifiers. File names may contain underscores.
 - `NAME-02 MUST` Use a single lowercase word in the singular for package names. Match the `package` name to the final directory segment.
-- `NAME-03 MUST NOT` use vague package names such as `util`, `common`, `misc`, `helper`, `lib`, `api` or `types`.
+- `NAME-03 MUST NOT` use these vague package names: `util`, `common`, `misc`, `helper`, `lib`, `api` or `types`.
 - `NAME-04 MUST NOT`〔lint〕 repeat the package name in an exported identifier. Use `http.Server` rather than `http.HTTPServer`.
 - `NAME-05 MUST` Keep initialisms consistently cased in team-defined identifiers, as in `ServeHTTP`, `JSONDecoder` and `DB`. Spell ID as `Id` within identifiers, as in `userId` and `UserId`, and use `id` for a standalone private name. Retain the spelling required by external interfaces and protocol keys.
 - `NAME-06 SHOULD NOT` repeat the type in a variable name or invent abbreviations by dropping letters. Prefer `users` and `name` over `userSlice`, `nameString` and `Sbx`.
 - `NAME-07 MUST`〔lint〕 Use the conventional short receiver name consistently for each type. Receivers are exempt from `NAME-12`.
 - `NAME-08 MUST NOT` prefix ordinary getters with `Get`. Use `Fetch`, `Load` or `Compute` for blocking or fallible reads.
-- `NAME-09 SHOULD` Name constants for their role. Keep implementation constants private.
+- `NAME-09 SHOULD` Name constants for their role, not their literal value. Keep implementation constants private.
 - `NAME-10 MUST` Prefix exported enum values with their type, as in `FormatJSON`. Use `Unspecified`, `Unknown` or start at 1 to avoid an accidentally valid zero value. If zero represents a usable API default under `API-02`, you may use `iota` value 0 for that default and document it in godoc.
 - `NAME-11 MUST`〔lint〕 Name package sentinel errors `ErrXxx` / `errXxx`; review `XxxError` / `xxxError` type suffixes manually, as `error-naming` does not check them.
 - `NAME-12 MUST` Use full role names or conventional abbreviations for parameters and cross-statement locals. Loop indices and idiomatic names such as `n`, `ok`, `ctx`, `err`, `buf`, `mu` and duration `d` are exceptions. Use `options ...Option` / `option` for options, `config` in configuration closures, role names such as `handler` for domain objects and `next` for a wrapped downstream object.
@@ -44,7 +44,7 @@ Apply these conventions to handwritten code within Go, standard library and exis
 - `ORG-01 MUST`〔lint〕 Use `goimports` to separate standard and nonstandard imports when both are present; follow repository convention for any extra project-local group.
 - `ORG-02 MUST NOT`〔lint〕 use dot imports. An exception applies when an import cycle forces a test into an external test package and it needs unqualified access to the package under test. If revive flags this case, document the local exemption on the import line.
 - `ORG-03 MUST NOT`〔lint〕 rely on unexplained blank imports in ordinary libraries; allow them in `main`, tests or library entry points that require the effect (e.g. `embed` for `//go:embed`), documenting the reason in libraries.
-- `ORG-04 SHOULD` Keep one capability’s entry point, implementation and closely related cache or concurrency helpers in one file. Split files by responsibility rather than by function count or layout symmetry.
+- `ORG-04 SHOULD` Keep one capability's entry point, implementation and closely related cache or concurrency helpers in one file. Do not split files per function or for directory symmetry.
 - `ORG-05 SHOULD` Order declarations as types and constants, exported `Option` / `WithXxx`, exported constructors (`New` / `Open`), private constructors and assembly, public entry points, private implementations, then shared utilities.
 - `ORG-06 SHOULD` Order implementing methods like their interface; otherwise group by workflow or function. Keep validation, reading, processing and returning in a consistent order across comparable entry points.
 - `ORG-07 SHOULD` Use methods for behavior tied to receiver state or its contract. Use package functions for constructors or operations without a natural receiver rather than inventing a type to host them.
@@ -57,7 +57,7 @@ Apply these conventions to handwritten code within Go, standard library and exis
 - `DOC-02 MUST` Place the package comment immediately above `package`. It may start with `Package <name>`.
 - `DOC-03 MUST` Precede each handwritten named function or method, including unexported and test functions, with a short comment starting with its name and explaining its purpose or a key constraint. Generated code and anonymous callbacks are exempt.
 - `DOC-04 MUST` Write explanatory comments and `TODO` items in Chinese and keep them consistent with behavior. Preserve identifiers, protocol names, tool directives and test markers such as `//go:build` and `// Output:` verbatim.
-- `DOC-05 MUST` When Web, RPC, DAO or proto code shares a business definition, add a searchable coordination comment at each entry point. List every file or symbol that must change together and the scope of the definition. Cross-reference the same marker, such as `联动(<短名>)`, at every relevant site so it can be found with ripgrep.
+- `DOC-05 MUST` When Web, RPC, DAO or proto code shares a business definition, add a coordination comment with the fixed marker `联动(<短名>)` at each entry point. List every file or symbol that must change together and the scope of the definition. Cross-reference the same marker at every relevant site so it can be found with ripgrep.
 
 ## 5. Errors (ERR)
 
@@ -66,11 +66,11 @@ Apply these conventions to handwritten code within Go, standard library and exis
 - `ERR-03 SHOULD` Wrap errors with a short operation name. Omit redundant `failed to` phrases and repeated cause text. In-process libraries omit the package name. A public SDK adds `package operation: detail` once at its boundary, as in `wecom GET /x: ...`.
 - `ERR-04 MUST NOT` prefix error strings with `pkg:`. Identify the source with structured log fields.
 - `ERR-05 MUST` Report a propagated failure once at the boundary that decides whether to retry, degrade or stop. Use sentinel errors for stable categories callers match and error types for structured fields they need to read.
-- `ERR-06 MUST`〔lint〕 Return a matchable cause unchanged or wrap it with `%w`. Callers match wrapped errors with `errors.Is` or `errors.As`. Translate private causes to domain errors or messages that omit the chain. Return exact values when a protocol requires them, such as `io.EOF` from `io.Reader`.
+- `ERR-06 MUST`〔lint〕 For errors you promise callers can match, return them unchanged or wrap them with `%w`. Callers match wrapped errors with `errors.Is` or `errors.As`. Translate private causes to domain errors or messages that omit the chain. Return exact values when a protocol requires them, such as `io.EOF` from `io.Reader`.
 - `ERR-07 MUST NOT` use in-band values such as `-1`, `""` or `nil` to signal business failure. Return an additional `error` or `ok`.
 - `ERR-08 MUST NOT` panic on input, configuration, environment or dependency failures, or rely on framework recovery for normal control flow. Reserve panic for violated programmer preconditions and `MustXxx` for startup constants.
 - `ERR-09 SHOULD` Use structured `log/slog` fields. Keep the message fixed and put variables in fields, as in `logger.Error("save item", "itemId", id, "error", err)`.
-- `ERR-10 MUST` On the success path of a function returning `error`, return a nil interface. When a concrete error pointer is nil, return `nil` explicitly. Converting the pointer to `error` preserves its dynamic type and makes the caller’s `err != nil` true. [Go FAQ](https://go.dev/doc/faq#nil_error)
+- `ERR-10 MUST` On the success path of a function returning `error`, return a nil interface. When a concrete error pointer is nil, return `nil` explicitly. Converting the pointer to `error` preserves its dynamic type and makes the caller's `err != nil` true. [Go FAQ](https://go.dev/doc/faq#nil_error)
 
 ## 6. Interfaces, generics and Context (ABST)
 
@@ -79,8 +79,8 @@ Apply these conventions to handwritten code within Go, standard library and exis
 - `ABST-03 MUST`〔lint〕 In new signatures under your control that explicitly take `context.Context`, put it first and name it `ctx`.
 - `ABST-04 MUST NOT` store a request Context in an ordinary business struct or define a substitute Context interface. When an existing external contract requires a request object to carry its Context, limit its lifetime to that request.
 - `ABST-05 MUST`〔lint〕 When using `WithValue` for request metadata that crosses API boundaries, use a key of a package-private defined type. Pass business parameters explicitly and use the Context mechanisms for deadlines and cancellation.
-- `ABST-06 MUST` Propagate the request context to blocking operations that support cancellation. Preserve fixed signatures such as `Read` and `Write` and promise only the interruptions they support. Derive independent background work from its owner’s context or use `context.Background()` with cancellation or a timeout.
-- `ABST-07 MUST`〔lint〕 Have the owner call the derived Context’s `CancelFunc` on every completion path. Identify the new owner when transferring it. For waiting on task exit, see `CONC-02`.
+- `ABST-06 MUST` Propagate the request context to blocking operations that support cancellation. Preserve fixed signatures such as `Read` and `Write` and promise only the interruptions the underlying implementation supports. Derive independent background work from its owner's context or use `context.Background()` with cancellation or a timeout.
+- `ABST-07 MUST`〔lint〕 Have the owner call the derived Context's `CancelFunc` on every completion path. Identify the new owner when transferring it. For waiting on task exit, see `CONC-02`.
 - `ABST-08 SHOULD` Consider generics when multiple types share an algorithm. Prefer small interfaces for behavior-based dispatch. Check the minimum supported Go version before using APIs such as `cmp`, `slices` or `maps`.
 - `ABST-09 SHOULD` When a type promises publicly to implement an interface and the package has no assignment or call that checks it, add an assertion next to the adapter, such as `var _ http.Handler = (*Handler)(nil)`. Signature changes will then fail at compile time. [Uber Go Style](https://github.com/uber-go/guide/blob/master/style.md#verify-interface-compliance)
 
@@ -111,7 +111,7 @@ Apply these conventions to handwritten code within Go, standard library and exis
 - `API-08 MUST NOT` give nil and empty slices different business meanings in ordinary Go collection APIs. Model distinctions among absence, `null` and `[]` at the transport boundary when the protocol requires them.
 - `API-09 MUST NOT` start goroutines in `init` or use it for initialization that `main` or a constructor can perform explicitly. Only `main` decides when to exit the process. Libraries report failures through return values.
 - `API-10 MUST NOT` use mutable package variables for request state or business configuration. Inject the data per call or per instance.
-- `API-11 MUST NOT`〔lint〕 shadow identifiers built into the project’s Go version, such as `error`, `string`, `len` or `new`.
+- `API-11 MUST NOT`〔lint〕 shadow identifiers built into the project's Go version, such as `error`, `string`, `len` or `new`.
 - `API-12 SHOULD` Use an instantiable type for behavior that needs multiple independent states or configurations. Delegate package-level convenience functions to the same implementation.
 - `API-13 MUST NOT` introduce instances, configuration structs or functional options for anticipated needs alone. Make an argument optional only when the API has a usable default for it.
 - `API-14 SHOULD` Let `main` handle process exit and put business logic that needs deferred cleanup in a `run` function returning an error.

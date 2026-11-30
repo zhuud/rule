@@ -15,31 +15,31 @@ Read only the modules relevant to the task; more than one may apply. Cursor load
 
 | Task | Module | Remote fallback |
 |---|---|---|
-| Write, refactor or review a README | [style-readme.mdc](style-readme.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-readme.mdc) |
-| Write, change or review Go | [style-go.mdc](style-go.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-go.mdc) |
-| Write, change or review JavaScript or TypeScript | [style-js-ts.mdc](style-js-ts.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-js-ts.mdc) |
-| Write, change or review Vue components | [style-vue.mdc](style-vue.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-vue.mdc) |
-| Write, change or review CSS, Sass or Less | [style-css.mdc](style-css.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-css.mdc) |
+| Write, refactor or review a README | Rule [style-readme.mdc](style-readme.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-readme.mdc) |
+| Write, change or review Go | Rule [style-go.mdc](style-go.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-go.mdc) |
+| Write, change or review JavaScript or TypeScript | Rule [style-js-ts.mdc](style-js-ts.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-js-ts.mdc) |
+| Write, change or review Vue components | Rule [style-vue.mdc](style-vue.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-vue.mdc) |
+| Write, change or review CSS, Sass or Less | Rule [style-css.mdc](style-css.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-css.mdc) |
 | Handle browser content rendering, external links, credentials or file access | [Web security section](style-web-engineering.mdc#security) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-web-engineering.mdc#security) |
-| Frontend quality and CI, Vue library publishing and SSR, or admin permissions and CRUD | [style-web-engineering.mdc](style-web-engineering.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-web-engineering.mdc) |
-| Write frontend tests | [style-js-vue-test.mdc](style-js-vue-test.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-js-vue-test.mdc) |
-| Match a UI to an approved design or fix a visual mismatch | [ui-fidelity](../../skills/ui-fidelity/SKILL.md) | [remote copy](https://github.com/zhuud/rule/blob/master/skills/ui-fidelity/SKILL.md) |
-| Design MySQL tables, indexes or migrations, or select a team query connection | [schema-mysql.mdc](schema-mysql.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/schema-mysql.mdc) |
-| Plan features, fixes, refactoring or migrations in an existing system | [plan-requirement](../../skills/plan-requirement/SKILL.md) | [remote copy](https://github.com/zhuud/rule/blob/master/skills/plan-requirement/SKILL.md) |
-| Plan a new project, product, subsystem or complete rebuild | [plan-project](../../skills/plan-project/SKILL.md) | [remote copy](https://github.com/zhuud/rule/blob/master/skills/plan-project/SKILL.md) |
-| Learn a concept or get started in a domain | [guide-concept](../../skills/guide-concept/SKILL.md) | [remote copy](https://github.com/zhuud/rule/blob/master/skills/guide-concept/SKILL.md) |
+| Frontend quality and CI, Vue component library publishing and SSR, or admin permissions and CRUD | Rule [style-web-engineering.mdc](style-web-engineering.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-web-engineering.mdc) |
+| Write frontend tests | Rule [style-js-vue-test.mdc](style-js-vue-test.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-js-vue-test.mdc) |
+| Match a UI to an approved design or fix a visual mismatch | Skill [ui-fidelity](../../skills/ui-fidelity/SKILL.md) | [remote copy](https://github.com/zhuud/rule/blob/master/skills/ui-fidelity/SKILL.md) |
+| Design MySQL tables, indexes or migrations, or select a team query connection | Rule [schema-mysql.mdc](schema-mysql.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/schema-mysql.mdc) |
+| Plan features, fixes, refactoring or migrations in an existing system | Skill [plan-requirement](../../skills/plan-requirement/SKILL.md) | [remote copy](https://github.com/zhuud/rule/blob/master/skills/plan-requirement/SKILL.md) |
+| Plan a new project, product, independent subsystem or complete rebuild | Skill [plan-project](../../skills/plan-project/SKILL.md) | [remote copy](https://github.com/zhuud/rule/blob/master/skills/plan-project/SKILL.md) |
+| Learn a concept or get started in a domain | Skill [guide-concept](../../skills/guide-concept/SKILL.md) | [remote copy](https://github.com/zhuud/rule/blob/master/skills/guide-concept/SKILL.md) |
 
 ## 2. Requirements and clarification
 
 - For a clear, local and reversible change, briefly state the approach and verification, then implement it. When planning is needed, use `plan-requirement` for an existing system or `plan-project` for a new project. When both apply, define the overall scope before detailing the current phase.
-- For unclear requirements, broad impact or a critical path, first check code, docs and configuration for the goal, scope, impact and acceptance criteria. Ask together only unresolved questions that affect the goal, business meaning, scope, compatibility or acceptance. For a local, reversible choice with a safe default, state the assumption and proceed.
-- Explain the impact and reconfirm when the goal changes, scope expands or a material risk emerges. Before dropping tables or fields, changing the observable meaning of existing enum values or error codes, breaking a public API or running an irreversible migration, you must have explicit confirmation covering that action and its scope. Mark the delivery `BREAKING`. For a blocker, state its impact and what would unblock it, and continue independent work.
+- For unclear requirements, broad impact or a critical path, first check code, docs and configuration for the goal, scope, impact and acceptance criteria. Ask, in one batch, only about unresolved choices that would change the goal, business meaning, scope, compatibility or acceptance. For a local, reversible choice with a safe default, state the assumption and proceed.
+- Explain the impact and reconfirm when the goal changes, scope expands or a material risk emerges. Before dropping tables or fields, changing the observable meaning of existing enum values or error codes, breaking a public API or running an irreversible migration, you MUST have explicit confirmation covering that action and its scope. Mark the delivery `BREAKING`. For a blocker, state its impact and what would unblock it, and continue independent work.
 
 ## 3. Implementation and design boundaries
 
 - Check affected entry points, callers and tests to establish the existing contract. Prefer a suitable implementation already in the repository, standard library, platform or installed dependencies.
-- Expose only what callers need. Follow the existing structure for simple CRUD and handle unrelated refactoring separately. Enforce business invariants in the domain code that owns the state, independently of frameworks, databases and the UI. Use an aggregate's public operations to change its state from another aggregate. Translate external protocol or vendor models at the boundary when their semantics differ from the internal model. Use DTOs only to transfer data across boundaries.
-- After changing a proto, run `./dev-tools.sh tri -r` from the project root if the team's `dev-tools.sh` is present there. Other projects use their own generation command. Inspect the generated changes and report the reason and affected outputs if generation fails.
+- Expose only what callers need. Follow the existing structure for simple CRUD and handle unrelated refactoring separately. Enforce business invariants in the domain code that owns the state, independently of frameworks, databases and the UI. Use an aggregate's public operations to change its state from another aggregate. Translate external protocol or vendor models at the boundary when they differ from the internal model. Use DTOs only to transfer data across boundaries.
+- After changing a proto, run `./dev-tools.sh tri -r` from the project root if the team's `dev-tools.sh` is present there. Other projects use their own generation command. Inspect the generated changes. If generation fails, report the reason and the outputs that were not regenerated.
 
 ## 4. Changes of plan (CHG)
 
@@ -58,12 +58,12 @@ Read only the modules relevant to the task; more than one may apply. Cursor load
 | Mixed-version deployments, migrations or dependency upgrades | Check read/write compatibility, recovery paths, dependency versions and known vulnerabilities |
 | Business-day calculations, deadlines or multiple time zones | Specify the business time zone and interval endpoints, and test boundaries and applicable daylight-saving transitions |
 
-- `RISK-02 MUST` Record a deferrable risk in a Chinese `TODO(risk)` next to the code, or in the change record when code cannot be annotated. State the trigger, impact, effective fallback and next action. An unacceptable risk without an effective fallback blocks delivery; a TODO is not a waiver.
+- `RISK-02 MUST` Record a deferrable risk in a Chinese `TODO(risk)` next to the code, or in the change record when code cannot be annotated. State the trigger, impact, effective fallback and next action. Treat an unacceptable risk without an effective fallback as a blocker; a TODO does not waive it.
 - `RISK-03 MUST NOT` remove input validation, authorization, tenant isolation, injection defenses, transaction or idempotency safeguards, error handling or necessary observability merely to shorten or speed up code.
 - `RISK-04 MUST` When delivering a change, report applicable risks, implemented controls and outstanding `TODO(risk)` items; if none apply, say so briefly in the language of the reply.
 
 ## 6. Evidence, verification and delivery
 
 - Distinguish verified facts, inferences, recommendations and assumptions. Cite files or symbols actually inspected and label proposed files or methods as planned.
-- Behavior changes, fixes and material risks should have tests that distinguish expected behavior from the failure. Add coverage when existing tests miss the case. Run relevant tests, lint and builds available in the project. You must run critical-path tests. If the environment or a dependency prevents a run, state why and what remains unverified.
-- Lead with the purpose, outcome, impact and verification, then report risks under `RISK-04`. When files change, you must include clickable file links, line numbers and what changed there. For verification, identify the command or inspection, level (static inspection, mock, real dependency or target environment) and status (passed, failed or not run). Limit conclusions to what the checks cover.
+- Behavior changes, fixes and material risks SHOULD have tests that distinguish expected behavior from the failure. Add coverage when existing tests miss the case. Run relevant tests, lint and builds available in the project. You MUST run critical-path tests. If the environment or a dependency prevents a run, state why and what remains unverified.
+- In the delivery, lead with the purpose, outcome, impact and verification, then report risks under `RISK-04`. When files change, you MUST include clickable file links, line numbers and what changed there. For verification, identify the command or inspection, level (static inspection, mock, real dependency or target environment) and status (passed, failed or not run). Limit conclusions to what the checks cover.

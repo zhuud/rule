@@ -6,11 +6,11 @@ alwaysApply: false
 
 # CSS, Sass and Less
 
-Apply [general.mdc](general.mdc) (fallback [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)). For user-controlled styles, apply the [web security rules](style-web-engineering.mdc#security) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-web-engineering.mdc#security)).
+Apply [general.mdc](general.mdc) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)). For user-controlled styles, apply the [web security rules](style-web-engineering.mdc#security) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-web-engineering.mdc#security)).
 
 ## Scope and overrides
 
-- `UI-01 MUST` Use the project’s existing styling and theming system.
+- `UI-01 MUST` Use the project's existing styling and theming system.
 - `UI-02 SHOULD` Scope component styles locally. Put shared resets, typography and themes in the global entry point. Follow project class naming, defaulting to kebab-case names for structure or state.
 - `UI-03 SHOULD` Reuse semantic tokens such as `--color-danger-bg`. Put theme variables on the theme container and component variables on the component root. Give supported overrides a default or theme contract that works independently of internal DOM structure.
 - `UI-07 MUST NOT` use ID selectors for component styling.
@@ -19,8 +19,8 @@ Apply [general.mdc](general.mdc) (fallback [remote copy](https://github.com/zhuu
 ## Layout and motion
 
 - `UI-11 SHOULD` Reserve dimensions or an aspect ratio for asynchronous media. Let text controls grow with labels and font size. Define wrapping or truncation for unbroken strings such as URLs.
-- `UI-12 SHOULD` Prefer normal flow. When a flex or grid item’s automatic minimum size prevents it from shrinking, adjust the affected axis. Check full-height mobile layouts with browser chrome and safe areas.
-- `UI-15 SHOULD` Check the containing stacking context before choosing a project layer token for an overlay.
+- `UI-12 SHOULD` Prefer normal flow. When a flex or grid item's automatic minimum size keeps it from shrinking, override the minimum size only on the affected axis. Check full-height mobile layouts with browser chrome and safe areas.
+- `UI-15 SHOULD` Manage overlays with the project's layer tokens after checking the containing stacking context.
 - `UI-16 SHOULD` Reduce nonessential motion for `prefers-reduced-motion` while preserving state feedback. Prefer animating `transform` or `opacity` and consider layout and paint costs for other properties.
 
 ## Interaction and accessibility
@@ -28,6 +28,6 @@ Apply [general.mdc](general.mdc) (fallback [remote copy](https://github.com/zhuu
 - `UI-17 MUST` Use links with `href` for navigation and buttons for actions. Set `type="button"` on non-submit buttons inside forms.
 - `UI-18 MUST` Give controls and icon buttons accessible names. Describe the invalid field and its error in text.
 - `UI-19 SHOULD` Move focus into a modal dialog when it opens and keep Tab and Shift+Tab within it. Let Escape close the dialog. Restore focus to the trigger or the next logical target on close. Allow focus to leave nonmodal overlays.
-- `UI-21 SHOULD` Use WCAG 2.2 AA to check keyboard access, visible focus and meaningful focus order. Target contrast of at least 4.5:1 for normal text and 3:1 for large text. Visual information needed to identify controls, states or graphics needs 3:1 against adjacent colors, subject to the relevant criterion’s exceptions.
+- `UI-21 SHOULD` Use WCAG 2.2 AA to check keyboard access, visible focus and meaningful focus order. Target contrast of at least 4.5:1 for normal text and 3:1 for large text. Visual information needed to identify controls, states or graphics needs 3:1 against adjacent colors, subject to the relevant criterion's exceptions.
 
 [Bootstrap component variables](https://getbootstrap.com/docs/5.3/customize/css-variables/#component-variables) · [WCAG 2.2](https://www.w3.org/TR/WCAG22/) · [WAI-ARIA modal dialog](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)

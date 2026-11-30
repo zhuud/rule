@@ -15,6 +15,7 @@
 - Go 代码的命名、错误处理、接口设计、Context 和并发约定见 [style-go.mdc](rules/style-go.mdc)。
 - `schema-mysql.mdc` 覆盖 MySQL 表与索引设计、迁移，以及团队查库时的 MCP 选择。
 - `skills/`：`guide-concept`、`plan-project`、`plan-requirement`、[ui-fidelity](skills/ui-fidelity/SKILL.md)（按稿还原 UI；可单独复制整个技能目录使用）。
+- [侧栏菜单](dsh/sidebar-menu/)：DeepSeek Harness 的独立插件，固定侧栏入口顺序并简化名称。在「插件 → 添加插件」中选择该本地目录；规则安装脚本不会安装它。
 
 规则编号是跨文件引用的契约。`BASE`、`CODE`、`STATE`、`UI`、`QA`、`SAFE`、`TOOL`、`NAME` 等语义前缀保留；升级、整理或新增同类规则时，可在原前缀内重新排列编号并同步更新引用。新增独立模块可使用 `GO-*`、`VUE-*`、`ADMIN-*`、`MYSQL-*`。
 

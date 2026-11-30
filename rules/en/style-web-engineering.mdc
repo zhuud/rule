@@ -26,7 +26,7 @@ Apply the [JS/TS rules](style-js-ts.mdc) ([remote copy](https://github.com/zhuud
 ## Quality and CI <a id="quality"></a>
 
 - `BASE-03 SHOULD` Enable strict type checking in Vue 3 projects that use TypeScript. Use the project's lint configuration for scripts, single-file components and styles.
-- `BASE-04 MUST` Run the applicable lint checks, unit tests, type checks and production builds in CI. A failed check blocks the merge. Vite transpiles TypeScript. Vue projects can use `vue-tsc` to type-check single-file components.
+- `BASE-04 MUST` Run the applicable lint checks, unit tests, type checks and production builds in CI. A failed check blocks the merge. Vite only transpiles TypeScript. Vue projects can use `vue-tsc` to type-check single-file components.
 - `BASE-08 SHOULD` For changes spanning packages, run the existing workspace checks for affected packages first and the root checks before merging.
 - `BASE-11 MUST` Commit the lockfile for the project's package manager. In CI, use a locked install that fails if the manifest and lockfile disagree, such as `npm ci` or `pnpm install --frozen-lockfile`.
 - `QA-11 SHOULD` Locate the bottleneck with profiling, bundle analysis or measurements. After the change, measure the same page with the same data volume and conditions. For admin applications, prioritize initial table rendering and key operations.
@@ -53,11 +53,11 @@ For client artifact inspection and dependency audits, see [Build artifacts and r
 
 ## SSR and plugins <a id="ssr"></a>
 
-- `STATE-19 MUST` Create an independent app and any router and stores it uses for each SSR request. Keep mutable credentials, tenant, locale and other request data in that request's context.
+- `STATE-19 MUST` Create an independent app and any router and stores it uses for each SSR request. Keep mutable request data such as credentials, tenant and locale only in that request's context.
 - `STATE-20 MUST` Use server-compatible APIs during SSR module initialization and rendering. Move browser-only operations to a client lifecycle hook or a platform adapter.
 - `STATE-21 MUST` Use consistent inputs for server-rendered HTML and the first client render. If time, random IDs or the local time zone affect initial output, reuse values supplied by the server or defer display until after mount.
 - `STATE-22 MUST` Serialize into HTML only the state the current user may see and the client needs for hydration. Escape it for the embedding context. Exclude credentials, private configuration and internal stack traces.
-- `STATE-23 SHOULD` Register plugins on the app passed to them. A process-wide “installed” flag can skip registration on subsequent apps. Directives release their DOM listeners and observers on unmount.
+- `STATE-23 SHOULD` Register plugins on the app passed to them. Do not let a process-wide "installed" flag skip registration on later apps. Have directives release the DOM listeners and observers they create on unmount.
 
 [Node.js package entry points](https://nodejs.org/api/packages.html#package-entry-points) · [Vite library mode](https://vite.dev/guide/build.html#library-mode) · [Vue SSR](https://vuejs.org/guide/scaling-up/ssr.html)
 
@@ -68,7 +68,7 @@ For client artifact inspection and dependency audits, see [Build artifacts and r
 - `ADMIN-03 SHOULD` Scope persisted preferences by user and, where applicable, tenant. Migrate old formats or fall back to defaults.
 - `ADMIN-04 SHOULD` Reuse the application's layout and routing entry points. Define the type and meaning of route metadata shared by menus and guards in one place.
 - `ADMIN-05 MUST` Validate menus and routes received from the backend at the boundary. Map page identifiers to locally registered components.
-- `ADMIN-06 MUST` Declare public routes explicitly. Guards wait for permission data to be ready. On a load failure, access denial or session expiry, end navigation or redirect to a reachable page without creating a loop.
+- `ADMIN-06 MUST` Declare public routes explicitly. Make guards wait until permission data is ready. Handle load failure, access denial and session expiry separately, ending navigation or redirecting to a reachable page without creating a loop.
 - `ADMIN-07 MUST` Have the backend verify identity, action and target data scope on each request, including applicable tenant and row restrictions. Apply the same permission semantics to menus, routes and buttons.
 - `ADMIN-08 MUST` On logout, tenant change or reduced permissions, remove obsolete dynamic routes and invalidate tabs, KeepAlive views and cached data from the old authorization scope.
 
@@ -81,7 +81,7 @@ For client artifact inspection and dependency audits, see [Build artifacts and r
 - `ADMIN-14 SHOULD` Distinguish loading, an empty result, access denial and request failure. Keep the query criteria after a retryable failure.
 - `ADMIN-15 SHOULD` Expose only authorized bulk actions required for the task. Show the scope and item count before a high-impact action and require confirmation for an irreversible one. Report partial success per item and retry only failures that can be safely replayed.
 - `ADMIN-17 MUST` Create independent form state on each open or record switch. Disable writes in read-only mode and submit only editable fields in edit mode.
-- `ADMIN-18 MUST` Preserve input after a failed save and map server validation errors to their fields. On success, update from the server's result. On a failed optimistic update, roll back or fetch the data again.
+- `ADMIN-18 MUST` Preserve input after a failed save and map server validation errors to their fields. On success, update from the server's result. Handle a failed optimistic update under `STATE-09`.
 
 ### Sessions and requests
 
@@ -92,7 +92,7 @@ For client artifact inspection and dependency audits, see [Build artifacts and r
 ### Configurable pages
 
 - `ADMIN-28 SHOULD` Update charts when the container resizes or the theme changes, label data units and distinguish empty results from errors. Tie chart loading and disposal to the component lifecycle.
-- `ADMIN-29 MUST` Identify the source of generated code, the generation command and which parts allow manual edits. Customize generated files through schemas, templates or extension points.
+- `ADMIN-29 MUST` Identify the source of generated code, the generation command and which parts allow manual edits. Customize regenerable files through schemas, templates or extension points.
 - `ADMIN-30 SHOULD` Use typed schemas for repeated table and form structures. Keep complex behavior in testable business code. When upgrading persisted configuration, support old formats or verify migrations with fixtures from earlier versions.
 
 [Vben Admin route and menu generation](https://github.com/vbenjs/vue-vben-admin/blob/main/packages/effects/access/src/accessible.ts) · [Vue Router metadata](https://router.vuejs.org/guide/advanced/meta.html) · [OWASP authorization](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)

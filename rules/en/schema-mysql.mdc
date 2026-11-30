@@ -1,5 +1,5 @@
 ---
-description: Use for MySQL table or index design, migrations of existing data, and team MCP selection for database queries.
+description: Use for MySQL table or index design, migrations of existing data, and team MCP selection for database queries. DAO and ORM code follows the language rules.
 globs: "**/*.sql, **/migrations/**"
 alwaysApply: false
 ---
@@ -10,10 +10,10 @@ Confirm breaking changes under [general.mdc](general.mdc) ([remote copy](https:/
 
 ## 1. New tables and indexes
 
-- `MYSQL-01 MUST` For new team tables, use `tb_` + snake_case, `uniq_xxx` for unique indexes and `idx_xxx` for ordinary indexes. Put each column on its own line and quote identifiers with backticks. Use InnoDB and `Chinese description | YYYY-MM-DD` for table and column comments; document each enum value. Do not rename existing objects merely to impose these conventions.
+- `MYSQL-01 MUST` For new team tables, use `tb_` + snake_case, `uniq_xxx` for unique indexes and `idx_xxx` for ordinary indexes. Put each column on its own line and quote identifiers with backticks. Use InnoDB, format table and column comments as `Chinese description | YYYY-MM-DD` and document every value of an enum column. Do not rename existing objects merely to impose these conventions.
 - `MYSQL-02 SHOULD` Use `DEFAULT CURRENT_TIMESTAMP` for `created_at` and `DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP` for `updated_at`.
-- `MYSQL-03 MUST` Omit `DEFAULT CHARSET`, `COLLATE` and explicit column `NULL` declarations.
-- `MYSQL-04 SHOULD` Design indexes for actual filters, joins and ordering. Verify the access path with representative data and `EXPLAIN`. Check whether the leftmost prefix of a composite index matches the query before adding a separate index for a predicate column.
+- `MYSQL-03 MUST` Explicitly declare every column in a new table as `NOT NULL`. Use `DEFAULT` when a default value is needed. Omit `DEFAULT CHARSET` and `COLLATE`.
+- `MYSQL-04 SHOULD` Design indexes for actual filters, joins and ordering. Verify the access path with representative data and `EXPLAIN`. For a composite index, first check whether the query matches its leftmost prefix. Do not add a separate index for a column merely because it appears in a predicate.
 
 ## 2. MCP routing for team database queries
 
@@ -26,4 +26,4 @@ Confirm the environment and target database before selecting a connection. A que
 | Production `db_user` | `mysql-product-user-env` |
 | Other production databases | `mysql-product-common-env` |
 
-If the target is not the connection’s default database, qualify the name as `database.table` without changing the connection.
+If the target is not the connection's default database, qualify the name as `database.table` without changing the connection.
