@@ -6,28 +6,23 @@ alwaysApply: false
 
 # CSS / Sass / Less 规范
 
-依赖：通用规则 [general.mdc](general.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）。处理用户可控样式时，参照[前端工程专题的安全章节](style-web-engineering.mdc#security)（[远程版本](https://github.com/zhuud/rule/blob/master/rules/style-web-engineering.mdc#security)）。
+依赖 [general.mdc](general.mdc)（[远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）；处理用户可控样式时参照[安全章节](style-web-engineering.mdc#security)。
 
 ## 样式作用域与覆盖
 
 - `UI-01 MUST` 沿用项目既有样式与主题系统。
-- `UI-02 SHOULD` 组件样式默认局部化，共享 reset、排版和主题放全局入口。class 沿用项目命名，无约定时用 kebab-case 表达结构或状态。
-- `UI-03 SHOULD` 复用已有语义 token，如 `--color-danger-bg`。主题变量放在主题容器，组件变量放在组件根。公开的覆盖项提供默认值或主题契约，使调用方无需依赖内部 DOM。
-- `UI-07 MUST NOT` 使用 ID 选择器承载组件样式。
-- `UI-08 SHOULD` 保持低特异性，嵌套默认最多两层。仅在确有覆盖边界时使用深度选择器、全局选择器或 `!important`。
+- `UI-02 SHOULD` 组件样式默认局部化，共享 reset、排版和主题放全局入口；class 沿用项目命名，无约定时用 kebab-case 表达结构或状态。
+- `UI-03 SHOULD` 复用语义 token（如 `--color-danger-bg`），主题变量放主题容器、组件变量放组件根；公开覆盖项提供默认值或主题契约，使调用方无需依赖内部 DOM。
+- `UI-04 MUST NOT` 用 ID 选择器承载组件样式。
+- `UI-05 SHOULD` 保持低特异性，嵌套默认最多两层；仅在确有覆盖边界时使用深度选择器、全局选择器或 `!important`。
 
-## 布局与动效
+## 布局、动效与可访问性
 
-- `UI-11 SHOULD` 为异步媒体预留尺寸或宽高比。文字控件随字号和文案增长，为 URL 等长字符串选择换行或截断策略。
-- `UI-12 SHOULD` 优先使用正常文档流。flex 或 grid 子项被自动最小尺寸撑开时，只调整受影响轴的最小尺寸。移动端全高布局按实际工具栏和安全区校验。
-- `UI-15 SHOULD` 使用项目的层级 token 管理悬浮元素，先检查所属层叠上下文。
-- `UI-16 SHOULD` 响应 `prefers-reduced-motion` 时减少非必要运动并保留状态反馈。动画优先用 `transform` 或 `opacity`，其他属性按布局和重绘成本选择。
-
-## 交互与可访问性
-
-- `UI-17 MUST` 导航用带 `href` 的链接，动作用按钮。表单内的非提交按钮显式设置 `type="button"`。
-- `UI-18 MUST` 为控件和图标按钮提供可访问名称。表单报错用文字标明出错字段及原因。
-- `UI-19 SHOULD` 模态框打开时将焦点移入，Tab 和 Shift+Tab 保持在框内，支持 Escape 关闭。关闭时焦点回到触发点或下一合理位置。非模态浮层保留向外移焦的路径。
-- `UI-21 SHOULD` 按 WCAG 2.2 AA 校验键盘操作、可见焦点和有意义的焦点顺序。普通文本对比度至少 4.5:1，大文本至少 3:1。识别控件、状态或图形所必需的信息与相邻颜色至少 3:1，按相应准则处理豁免。
-
-[Bootstrap 组件变量](https://getbootstrap.com/docs/5.3/customize/css-variables/#component-variables) · [WCAG 2.2](https://www.w3.org/TR/WCAG22/) · [WAI-ARIA 模态对话框](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)
+- `UI-06 SHOULD` 为异步媒体预留尺寸或宽高比；文字控件随字号和文案增长，URL 等长字符串选择换行或截断策略。
+- `UI-07 SHOULD` 优先正常文档流；flex 或 grid 子项被自动最小尺寸撑开时只调整受影响轴的最小尺寸。
+- `UI-08 SHOULD` 用项目的层级 token 管理悬浮元素，先检查所属层叠上下文。
+- `UI-09 SHOULD` 响应 `prefers-reduced-motion` 减少非必要运动并保留状态反馈；动画优先用 `transform` 或 `opacity`。
+- `UI-10 MUST` 导航用带 `href` 的链接，动作用按钮；表单内的非提交按钮显式设置 `type="button"`。
+- `UI-11 MUST` 为控件和图标按钮提供可访问名称，表单报错用文字标明出错字段及原因。
+- `UI-12 SHOULD` 模态框打开时焦点移入，Tab 和 Shift+Tab 保持在框内，支持 Escape 关闭，关闭时焦点回到触发点或下一合理位置；非模态浮层保留向外移焦的路径。
+- `UI-13 SHOULD` 按 [WCAG 2.2](https://www.w3.org/TR/WCAG22/) AA 校验键盘操作、可见焦点和焦点顺序：普通文本对比度至少 4.5:1，大文本至少 3:1，识别控件、状态或图形所必需的信息与相邻颜色至少 3:1，豁免按相应准则。

@@ -6,14 +6,14 @@ alwaysApply: false
 
 # 前端测试规范
 
-依赖 [JS/TS 规则](style-js-ts.mdc)（[远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-ts.mdc)）。Vue 组件另见 [Vue 规则](style-vue.mdc)（[远程版本](https://github.com/zhuud/rule/blob/master/rules/style-vue.mdc)）。
+依赖 [JS/TS 规则](style-js-ts.mdc)（[远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-ts.mdc)），Vue 组件另见 [Vue 规则](style-vue.mdc)（[远程版本](https://github.com/zhuud/rule/blob/master/rules/style-vue.mdc)）。
 
 ## 行为与隔离
 
-- `QA-01 SHOULD` 按公开契约断言。函数测返回值与错误，store action 测实际状态转移，组件用 props、slots 或用户操作驱动，断言 DOM 或发出的事件。交互元素优先按角色和可访问名称定位。
-- `QA-02 SHOULD` 沿用项目测试栈。实际布局、焦点移动、拖拽或 hydration 影响结果时，用真实浏览器覆盖相应行为。视觉回归按受影响的主题、视口和状态选取场景。
-- `QA-04 MUST` 等待断言所需的状态。Vue DOM 更新用 `await trigger()`、`await setValue()` 或 `nextTick()`。外部请求先让 mock 成功或失败，再等待回调及渲染（如 `flushPromises()`）。浏览器断言可等待目标状态出现，禁止用固定延时猜测完成。
-- `QA-06 SHOULD` 对有副作用的 composable，卸载后再次触发事件、推进计时器或完成旧请求，断言资源已释放或状态未被改写。
-- `QA-08 SHOULD` 在既有 service 或网络边界模拟外部响应，每个用例隔离 store、mock 和时钟，支持单独运行及乱序执行。
-
-参考 [Vue Test Utils 异步更新](https://github.com/vuejs/test-utils/blob/main/docs/guide/advanced/async-suspense.md)、[Playwright 测试实践](https://github.com/microsoft/playwright/blob/main/docs/src/best-practices-js.md)。
+- `QA-01 SHOULD` 按公开契约断言：函数测返回值与错误，store action 测实际状态转移，组件用 props、slots 或用户操作驱动并断言 DOM 或发出的事件；交互元素优先按角色和可访问名称定位。
+- `QA-02 SHOULD` 沿用项目测试栈；实际布局、焦点移动、拖拽或 hydration 影响结果时用真实浏览器覆盖，视觉回归按受影响的主题、视口和状态选取场景。
+- `QA-03 MUST` 等待断言所需的状态：Vue DOM 更新用 `await trigger()`、`await setValue()` 或 `nextTick()`，外部请求先让 mock 成功或失败再等回调及渲染（如 `flushPromises()`）；浏览器用自动重试的断言，禁止用固定延时猜测完成。
+- `QA-04 SHOULD` 对有副作用的 composable，卸载后再次触发事件、推进计时器或完成旧请求，断言资源已释放或状态未被改写。
+- `QA-05 SHOULD` 在既有 service 或网络边界模拟外部响应，每个用例隔离 store、mock 和时钟，支持单独运行及乱序执行。
+- `QA-06 MUST` fake timers 只用于依赖时间推进的用例，并在 `afterEach` 恢复真实计时器；`flushPromises()` 等基于计时器的等待会被冻结，改用 `advanceTimersByTimeAsync` 推进（[Vitest](https://vitest.dev/api/vi.html#vi-usefaketimers)）。
+- `QA-07 MUST` `vi.mock` 等被提升的 mock 工厂只引用 `vi.hoisted()` 声明的变量（[原因](https://vitest.dev/api/vi.html#vi-hoisted)），不引用模块顶层变量。

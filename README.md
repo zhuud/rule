@@ -12,12 +12,13 @@
   - `style-js-vue-test.mdc` 覆盖 JS、TS 与 Vue 的行为断言、异步与副作用、视觉回归。
   - Web 工程专题按任务查阅对应章节。[内容渲染、凭证与浏览器安全](rules/style-web-engineering.mdc#security) · [性能、依赖与 CI](rules/style-web-engineering.mdc#quality) · [组件库与包发布](rules/style-web-engineering.mdc#packages) · [SSR](rules/style-web-engineering.mdc#ssr) · [中后台权限与 CRUD](rules/style-web-engineering.mdc#admin)
 - [style-readme.mdc](rules/style-readme.mdc)：项目和包的 README 编写规范。
-- Go 代码的命名、错误处理、接口设计、Context 和并发约定见 [style-go.mdc](rules/style-go.mdc)。
+- Go 代码的命名、错误处理、接口设计、Context、并发与测试约定见 [style-go.mdc](rules/style-go.mdc)。
+- [api-proto.mdc](rules/api-proto.mdc)：HTTP、gRPC 与 proto 的接口设计约定：字段编号与兼容、错误与状态映射、分页与幂等、超时与版本。
 - `schema-mysql.mdc` 覆盖 MySQL 表与索引设计、迁移，以及团队查库时的 MCP 选择。
 - `skills/`：`guide-concept`、`plan-project`、`plan-requirement`、[ui-fidelity](skills/ui-fidelity/SKILL.md)（按稿还原 UI；可单独复制整个技能目录使用）。
-- [侧栏菜单](dsh/sidebar-menu/)：DeepSeek Harness 的独立插件，固定侧栏入口顺序并简化名称。在「插件 → 添加插件」中选择该本地目录；规则安装脚本不会安装它。
+- [界面优化](dsh/sidebar-menu/)：DeepSeek Harness 的独立插件，固定侧栏入口顺序并简化名称。在「插件 → 添加插件」中选择该本地目录；规则安装脚本不会安装它。
 
-规则编号是跨文件引用的契约。`BASE`、`CODE`、`STATE`、`UI`、`QA`、`SAFE`、`TOOL`、`NAME` 等语义前缀保留；升级、整理或新增同类规则时，可在原前缀内重新排列编号并同步更新引用。新增独立模块可使用 `GO-*`、`VUE-*`、`ADMIN-*`、`MYSQL-*`。
+规则编号是跨文件引用的契约。`BASE`、`CODE`、`STATE`、`UI`、`QA`、`SAFE`、`TOOL`、`NAME` 等语义前缀保留；升级、整理或新增同类规则时，可在原前缀内重新排列编号并同步更新引用。新增独立模块可使用 `GO-*`、`VUE-*`、`ADMIN-*`、`MYSQL-*`、`PROTO-*`、`HTTP-*`、`TEST-*`。
 
 ## 安装
 

@@ -24,6 +24,7 @@ alwaysApply: true
 | 前端质量与 CI、Vue 组件库发布与 SSR、中后台权限与 CRUD | 规则 [style-web-engineering.mdc](style-web-engineering.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-web-engineering.mdc) |
 | 编写前端测试 | 规则 [style-js-vue-test.mdc](style-js-vue-test.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-vue-test.mdc) |
 | 按已确认的设计实现界面或修复视觉偏差 | Skill [ui-fidelity](../skills/ui-fidelity/SKILL.md) | [远程版本](https://github.com/zhuud/rule/blob/master/skills/ui-fidelity/SKILL.md) |
+| 设计或审查 HTTP、gRPC 接口或 proto 定义 | 规则 [api-proto.mdc](api-proto.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/api-proto.mdc) |
 | 设计 MySQL 表、索引、迁移或选择团队查库连接 | 规则 [schema-mysql.mdc](schema-mysql.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/schema-mysql.mdc) |
 | 已有系统的功能新增、修复、重构或迁移规划 | Skill [plan-requirement](../skills/plan-requirement/SKILL.md) | [远程版本](https://github.com/zhuud/rule/blob/master/skills/plan-requirement/SKILL.md) |
 | 新项目、新产品、独立子系统或整体重建规划 | Skill [plan-project](../skills/plan-project/SKILL.md) | [远程版本](https://github.com/zhuud/rule/blob/master/skills/plan-project/SKILL.md) |
@@ -38,7 +39,7 @@ alwaysApply: true
 ## 3. 执行与设计边界
 
 - 从受影响的入口、调用方和测试确认现有契约；先复用本仓库、标准库、平台或已有依赖能满足需求的实现。
-- 接口只暴露调用方需要的能力。简单 CRUD 沿用现有结构，无关重构单独处理。业务不变量由拥有状态的领域代码维护，与框架、数据库和 UI 隔离。跨聚合通过其公开操作修改状态。外部协议或供应商模型与内部模型存在差异时，在边界转换，DTO 仅用于跨边界传输。
+- 接口只暴露调用方需要的能力；简单 CRUD 沿用现有结构，无关重构单独处理。业务不变量由拥有状态的领域代码维护，跨聚合经其公开操作修改；外部协议或供应商模型在边界转换，DTO 仅跨边界传输。
 - 修改 proto 后，若项目根目录有团队的 `dev-tools.sh`，在根目录运行 `./dev-tools.sh tri -r`。其他项目使用其约定的生成命令。核对生成差异，命令失败时报告原因和未更新的产物。
 
 ## 4. 方案变化（CHG）

@@ -25,7 +25,7 @@
 - 规则 `description` 写清适用任务和不适用的边界，不放链接；`globs` 用逗号分隔，不用花括号。Skill 的 `description` 用第三人称，同时写做什么和何时用。
 - 跨模块链接写本地相对路径，不存在则读 `https://github.com/zhuud/rule/blob/master/<仓库内路径>`。依赖在文件开头声明一次。
 - 由 lint 强制的条目在编号后标〔lint〕，正文压到一句；lint 配置注释标注对应编号，`check.py` 校验两边一致。
-- 规则编号按语义前缀管理：`BASE`、`CODE`、`STATE`、`UI`、`QA`、`SAFE`、`TOOL`、`NAME` 等已有前缀保留；升级、整理或新增同类规则时可在原前缀内重新排列编号，并同步更新所有跨文件引用。新增模块可使用 `GO-*`、`VUE-*`、`ADMIN-*`、`MYSQL-*`，同时登记到 `general.mdc` 的模块索引。
+- 规则编号按语义前缀管理：`BASE`、`CODE`、`STATE`、`UI`、`QA`、`SAFE`、`TOOL`、`NAME` 等已有前缀保留；升级、整理或新增同类规则时可在原前缀内重新排列编号，并同步更新所有跨文件引用。新增模块可使用 `GO-*`、`VUE-*`、`ADMIN-*`、`MYSQL-*`、`PROTO-*`、`HTTP-*`、`TEST-*`，同时登记到 `general.mdc` 的模块索引。
 - `MUST` 只用于能从代码、配置或输出客观判断的要求，其余用 `SHOULD`。用语定义见 `general.mdc`，各模块不重复定义。
 
 ## 校验与安装

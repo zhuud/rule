@@ -25,8 +25,4 @@
 
 第一版不能交付：T1 对了不能抵消 G1 回退。用户若再调列表间距，只更新 T1 的要求；G1、G2 仍留在表内。第二版只有附上该版本的截图和操作记录，才可照右列判为通过。
 
-**回执格式**：结论｜目标 T…、保护 G…｜关键对照图 / 测试记录｜剩余项、影响和解阻条件（如有）。
-
-## 做法来源（选读，不是运行依赖）
-
-[Figma：从设计到实现](https://github.com/figma/mcp-server-guide/blob/297819440ae7363d2c9c0d533d3222c460cabe3e/skills/figma-design-to-code/SKILL.md) · [Playwright：同环境快照](https://playwright.dev/docs/test-snapshots) · [Storybook：固定组件状态](https://storybook.js.org/docs/writing-stories) · [Vercel：界面审查](https://github.com/vercel-labs/agent-skills/blob/53b6e3ddf96b3fa83af97b1783ed805b582ad3a7/skills/web-design-guidelines/SKILL.md) · [Agent Skills 格式](https://agentskills.io/specification)。
+**回执格式**：结论｜目标 T…、保护 G…｜关键对照图 / 测试记录｜剩余项、影响和解除条件（如有）。

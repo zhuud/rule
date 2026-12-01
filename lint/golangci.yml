@@ -8,10 +8,12 @@ linters:
     - errcheck        # ERR-01
     - errorlint       # ERR-06 wrapping and matching
     - forcetypeassert # FLOW-02
-    - govet           # CONC-04 copylocks，ABST-07 lostcancel
+    - govet           # CONC-04 copylocks，ABST-07 lostcancel，TEST-05 testinggoroutine
     - ineffassign
     - revive
     - staticcheck
+    - thelper        # TEST-02
+    - tparallel      # TEST-04
     - unused
   settings:
     errorlint:
@@ -28,8 +30,8 @@ linters:
               - UIDS
             - []
         - name: exported            # DOC-01 NAME-04
-        - name: receiver-naming     # NAME-07
-        - name: error-naming        # NAME-11
+        - name: receiver-naming     # NAME-06
+        - name: error-naming        # NAME-09
         - name: error-strings       # ERR-02
         - name: error-return
         - name: errorf

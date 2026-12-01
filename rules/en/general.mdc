@@ -24,6 +24,7 @@ Read only the modules relevant to the task; more than one may apply. Cursor load
 | Frontend quality and CI, Vue component library publishing and SSR, or admin permissions and CRUD | Rule [style-web-engineering.mdc](style-web-engineering.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-web-engineering.mdc) |
 | Write frontend tests | Rule [style-js-vue-test.mdc](style-js-vue-test.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-js-vue-test.mdc) |
 | Match a UI to an approved design or fix a visual mismatch | Skill [ui-fidelity](../../skills/ui-fidelity/SKILL.md) | [remote copy](https://github.com/zhuud/rule/blob/master/skills/ui-fidelity/SKILL.md) |
+| Design or review HTTP or gRPC interfaces and proto definitions | Rule [api-proto.mdc](api-proto.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/api-proto.mdc) |
 | Design MySQL tables, indexes or migrations, or select a team query connection | Rule [schema-mysql.mdc](schema-mysql.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/schema-mysql.mdc) |
 | Plan features, fixes, refactoring or migrations in an existing system | Skill [plan-requirement](../../skills/plan-requirement/SKILL.md) | [remote copy](https://github.com/zhuud/rule/blob/master/skills/plan-requirement/SKILL.md) |
 | Plan a new project, product, independent subsystem or complete rebuild | Skill [plan-project](../../skills/plan-project/SKILL.md) | [remote copy](https://github.com/zhuud/rule/blob/master/skills/plan-project/SKILL.md) |
@@ -38,7 +39,7 @@ Read only the modules relevant to the task; more than one may apply. Cursor load
 ## 3. Implementation and design boundaries
 
 - Check affected entry points, callers and tests to establish the existing contract. Prefer a suitable implementation already in the repository, standard library, platform or installed dependencies.
-- Expose only what callers need. Follow the existing structure for simple CRUD and handle unrelated refactoring separately. Enforce business invariants in the domain code that owns the state, independently of frameworks, databases and the UI. Use an aggregate's public operations to change its state from another aggregate. Translate external protocol or vendor models at the boundary when they differ from the internal model. Use DTOs only to transfer data across boundaries.
+- Expose only what callers need; follow the existing structure for simple CRUD and handle unrelated refactoring separately. Enforce business invariants in the domain code that owns the state, and change another aggregate's state only through its public operations. Translate external protocol or vendor models at the boundary; use DTOs only to transfer data across boundaries.
 - After changing a proto, run `./dev-tools.sh tri -r` from the project root if the team's `dev-tools.sh` is present there. Other projects use their own generation command. Inspect the generated changes. If generation fails, report the reason and the outputs that were not regenerated.
 
 ## 4. Changes of plan (CHG)

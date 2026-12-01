@@ -1,0 +1,29 @@
+---
+description: Use for designing or reviewing HTTP and gRPC interfaces and proto definitions: field numbering and compatibility, error and status mapping, pagination, idempotency keys, deadlines and versioning. Language-specific implementation follows the language rules; table schemas follow the MySQL rules.
+globs: "**/*.proto"
+alwaysApply: false
+---
+
+# HTTP, gRPC and proto interface design
+
+Apply [general.mdc](general.mdc) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)); after changing proto files, run the generation command in its section 3.
+
+## 1. Proto definitions and compatibility
+
+- `PROTO-01 MUST` Only add fields; do not change the number, type, label (`optional` / `repeated`) or name of an existing field.
+- `PROTO-02 MUST` Never reuse the number of a `reserved` or deleted field. When deleting a field, first mark it `[deprecated = true]`, then `reserved` its number and name once the retention period ends.
+- `PROTO-03 MUST` Mark breaking changes (deleting fields, changing types or semantics, changing enum values) as `BREAKING` in the proto comments and the delivery, confirm under general.mdc section 2, and keep old fields for one release cycle.
+- `PROTO-04 SHOULD` Give each method dedicated `XxxRequest` / `XxxResponse` messages instead of `google.protobuf.Empty` so fields can be added later.
+- `PROTO-05 SHOULD` Express "not provided" in partial updates with a `FieldMask` (AIP-134) or proto3 `optional`, not with zero values.
+
+## 2. HTTP and gRPC protocol semantics
+
+- `HTTP-01 MUST` Convert HTTP status codes and gRPC `status.Code` only at the boundary (Gin middleware, gRPC interceptors) through one shared mapping table; business code returns errors carrying a business code and never writes HTTP statuses or `status.Error` directly.
+- `HTTP-02 SHOULD` Reuse the project's existing mapping; with none, follow AIP-193 (as grpc-gateway does): `InvalidArgument`, `FailedPrecondition` and `OutOfRange`→400, `AlreadyExists` and `Aborted`→409 (use 412 for a version conflict when the request carries `If-Match`), `Unauthenticated`→401, `PermissionDenied`→403, `NotFound`→404, `ResourceExhausted`→429, `Canceled`→499, `Unimplemented`→501, `Unavailable`→503, `DeadlineExceeded`→504, everything else→500; the binding layer returns 400 for unparsable requests or missing required fields.
+- `HTTP-03 MUST` Use one error envelope: business code, message and `request_id`; HTTP puts it in the JSON body, gRPC in `status.Details` (`errdetails`). Reuse the project's existing envelope; with none, use `{ code, message, request_id }`.
+- `HTTP-04 MUST` Paginate list endpoints with either a cursor (`page_size` + `page_token` / `next_page_token`, AIP-158) or page numbers (`page` + `page_size` / `total`), state the choice in the endpoint comment and never mix both in one endpoint.
+- `HTTP-05 MUST` Carry an idempotency key on non-idempotent writes that may be retried (POST, gRPC `Create` and custom methods): gRPC puts `idempotency_key` in the request message, HTTP uses the `Idempotency-Key` header; reuse the project's existing names and default to these when there are none. For a repeated key the server returns the first result and produces no further side effects.
+- `HTTP-06 MUST` Set the deadline at the entry point (HTTP middleware, gRPC framework) and pass it through `context.Context` to every downstream call; downstream code never restarts it (no `context.Background()` or `context.WithoutCancel` to drop the deadline) and derives shorter limits from the entry context. Comment any async task that deliberately outlives the request.
+- `HTTP-07 MUST` Put the interface version in the URL prefix (`/v1/`) or the proto package name (`foo.v1`) and use one form per service; never embed version numbers in method or field names.
+- `HTTP-08 MUST` Keep GET and HEAD free of state changes; PUT replaces the whole resource idempotently, PATCH updates part of it, and other actions (login, import, custom operations) use POST.
+- `HTTP-09 SHOULD` Build resource paths as a collection and identifier hierarchy (`/v1/users/{user_id}/orders/{order_id}`) with path parameter names matching proto field names; name gRPC methods verb + resource (`GetOrder`, `ListOrders`, `CreateOrder`).

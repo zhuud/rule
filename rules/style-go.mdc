@@ -1,129 +1,128 @@
 ---
-description: Go 代码规范核心。在官方规范之上写本仓库的偏离约定、易错点与工具强制范围：命名、组织、注释、错误、接口与 Context、并发、API、控制流；编写、修改或审查 .go 文件时使用。
+description: Go 代码规范核心。在官方规范之上写本仓库的偏离约定、易错点与工具强制范围：命名、组织、注释、错误、接口与 Context、并发、API、控制流与测试；编写、修改或审查 .go 文件时使用。
 globs: "**/*.go"
 alwaysApply: false
 ---
 
 # Go 代码规范
 
-## 0. 使用说明
-
-使用[通用规则](general.mdc)（[远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）。
-
-手写代码在 Go、标准库和既有公共 API 契约内遵循团队约定。生成文件从源定义重新生成，外部绑定保留约定的名称、签名和布局。未列事项参考 Effective Go 和 Go Code Review Comments，Uber Go Style 供参考。
-
-〔lint〕标记[预设配置](../lint/golangci.yml)（[远程版本](https://github.com/zhuud/rule/blob/master/lint/golangci.yml)）能检查的部分，项目配置优先。中文注释、命名语义和错误处理由审查确认。已安装的 Hook 编辑后格式化，Codex 和 Claude Code 还会在 Stop 时检查改动文件。
+使用[通用规则](general.mdc)（[远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）。团队约定只约束手写代码，不覆盖既有公共 API 契约：生成文件从源定义重新生成，外部绑定保留既有名称、签名和布局。
 
 ## 1. 工具（TOOL）
 
-- `TOOL-01 MUST`〔lint〕用 `gofmt -s`、`goimports` 格式化。提交前 `golangci-lint fmt --diff` 须无差异，`golangci-lint run` 和 `go vet ./...` 均须通过。
-- `TOOL-02 MUST` CI 将格式、lint 和 `go test ./...` 作为合并门禁。在支持 race 且启用 cgo、具备所需 C 工具链的 runner 上，`go test -race ./...` 也必须通过。其他平台仍跑常规测试，如实标记未执行的 race 检查。
-- `TOOL-03 SHOULD` 对外发布且声明了平台支持矩阵的库，CI 按矩阵跨平台编译。
-- `TOOL-04 SHOULD` 有性能承诺的库，CI 运行关键 benchmark 并与基线比较，超阈值回退阻止合并。
+- `TOOL-01 MUST`〔lint〕用 `gofmt -s` 和 `goimports` 格式化；提交前 `golangci-lint fmt --diff` 无差异，`golangci-lint run` 与 `go vet ./...` 通过。
+- `TOOL-02 MUST` CI 以格式、lint 和 `go test ./...` 为合并门禁；支持 race 的 runner（启用 cgo 且有 C 工具链）上 `go test -race ./...` 也须通过，其他平台如实标记未执行。
+- `TOOL-03 SHOULD` 对外发布且声明平台矩阵的库，CI 按矩阵跨平台编译。
+- `TOOL-04 SHOULD` 有性能承诺的库，CI 运行关键 benchmark 并与基线比较，超阈值阻止合并。
 - `TOOL-05 SHOULD` CI 运行 `govulncheck ./...`，命中可达漏洞时阻止合并或记录豁免理由。
 
 ## 2. 命名（NAME）
 
 - `NAME-01 MUST`〔lint〕标识符用 MixedCaps；文件名可用下划线。
 - `NAME-02 MUST` 包名小写、单数、一个词；目录最后一段与 `package` 名一致。
-- `NAME-03 MUST NOT` 使用空泛包名：`util`、`common`、`misc`、`helper`、`lib`、`api`、`types`。
+- `NAME-03 MUST NOT` 用空泛包名：`util`、`common`、`misc`、`helper`、`lib`、`api`、`types`。
 - `NAME-04 MUST NOT`〔lint〕导出名重复包名：用 `http.Server`，不用 `http.HTTPServer`。
-- `NAME-05 MUST` 团队自命名的标识符保持缩写整体大小写，如 `ServeHTTP`、`JSONDecoder`、`DB`。标识符中的 ID 按团队约定写 `Id`（独立的私有名写 `id`），如 `userId`、`UserId`。外部接口方法和协议键保留约定拼写。
-- `NAME-06 SHOULD NOT` 在变量名中重复类型或删字母造缩写：用 `users`、`name`，不用 `userSlice`、`nameString`、`Sbx`。
-- `NAME-07 MUST`〔lint〕接收者使用类型的常见短名且同类型一致。接收者不受 `NAME-12` 约束。
-- `NAME-08 MUST NOT` 给普通 getter 加 `Get`；阻塞或可能失败的读取用 `Fetch`、`Load`、`Compute`。
-- `NAME-09 SHOULD` 常量按角色命名，不按字面值命名；实现细节常量不导出。
-- `NAME-10 MUST` 导出枚举值带类型前缀，如 `FormatJSON`。零值不能碰巧代表有效业务值：用 `Unspecified` / `Unknown` 或从 1 开始；零值就是 API 默认可用状态时（`API-02`），可让 iota 0 表示该默认并在 godoc 写明。
-- `NAME-11 MUST`〔lint〕包级哨兵错误用 `ErrXxx` / `errXxx`；错误类型的 `XxxError` / `xxxError` 后缀由审查把关，不是 `error-naming` 的检查项。
-- `NAME-12 MUST` 参数和跨语句局部变量用完整角色名或通用缩写；循环索引及 `n`、`ok`、`ctx`、`err`、`buf`、`mu`、时间间隔 `d` 等惯用短名例外。选项用 `options ...Option` / `option`，配置闭包用 `config`，领域对象用 `handler` 等角色名，包装下游用 `next`。
-- `NAME-13 MUST` 单个实体或回调用单数，多条记录的切片、map 用复数。单个函数式选项用 `Option`，单条调用期数据可用 `XxxOption struct`。配置集合按作用期命名，长期用 `Config`，单次调用用 `Options`，单字段也适用。
-- `NAME-14 SHOULD` 设置型导出函数用 `WithXxx`，动作型用动词；同包有多组 Option 时，后组类型加角色前缀。私有构造用 `newXxx`，实现类型不导出。
+- `NAME-05 MUST` 团队自命名标识符的缩写保持整体大小写（`JSONDecoder`、`DB`），但 ID 写 `Id`（`userId`、`UserId`），独立私有名写 `id`；外部接口方法和协议键保留原拼写。
+- `NAME-06 MUST`〔lint〕接收者用类型的常见短名且同类型一致，不受 `NAME-10` 的完整名要求约束。
+- `NAME-07 MUST NOT` 给普通 getter 加 `Get`；阻塞或可能失败的读取用 `Fetch`、`Load`、`Compute`。
+- `NAME-08 MUST` 导出枚举值带类型前缀，如 `FormatJSON`。零值不得碰巧表示有效业务值：用 `Unspecified` / `Unknown` 或从 1 开始；零值就是 API 默认状态（`API-02`）时可用 iota 0 并在 godoc 写明。
+- `NAME-09 MUST`〔lint〕包级哨兵错误用 `ErrXxx` / `errXxx`；错误类型的 `XxxError` 后缀由审查把关。
+- `NAME-10 MUST` 参数和跨语句局部变量用完整角色名，循环索引与 `n`、`ok`、`ctx`、`err`、`buf`、`mu`、`d` 等惯用短名例外；固定角色名：选项 `options ...Option` / `option`、配置闭包 `config`、包装下游 `next`。
+- `NAME-11 MUST` 单个实体或回调用单数，记录集合用复数；单个函数式选项用 `Option`，单条调用期数据可用 `XxxOption struct`；配置集合按作用期命名：长期 `Config`，单次调用 `Options`，单字段也适用。
+- `NAME-12 SHOULD` 设置型函数用 `WithXxx`，动作型用动词；同包多组 Option 时后组类型加角色前缀；私有构造用 `newXxx`，实现类型不导出。
 
 ## 3. 代码组织（ORG）
 
 - `ORG-01 MUST`〔lint〕同时导入标准库和其他依赖时用 `goimports` 分组，额外的仓库内部分组在同一仓库保持一致。
-- `ORG-02 MUST NOT`〔lint〕使用点导入，只有依赖环迫使测试改用外部测试包且确需无前缀访问被测包时例外，触发 revive 时在该导入行写明局部豁免理由。
-- `ORG-03 MUST NOT`〔lint〕在普通库中依赖无说明的空白导入；`main`、测试或确需副作用的库入口（如 `//go:embed` 所需的 `embed`）除外，库中写明缘由。
-- `ORG-04 SHOULD` 同一项能力的入口、实现及紧邻的缓存或并发辅助优先放在同一文件，避免按函数或为目录对称拆文件。
-- `ORG-05 SHOULD` 文件内按「类型与常量 → 导出 `Option` / `WithXxx` → 导出构造（`New` / `Open`）→ 私有构造与组装 → 对外入口 → 私有实现 → 共用工具」组织。
+- `ORG-02 MUST NOT`〔lint〕点导入；仅依赖环迫使测试改用外部测试包且确需无前缀访问时例外，并在该导入行写明豁免理由。
+- `ORG-03 MUST NOT`〔lint〕在普通库中依赖无说明的空白导入；`main`、测试或确需副作用的入口（如 `//go:embed` 所需的 `embed`）除外，库中写明缘由。
+- `ORG-04 SHOULD` 同一能力的入口、实现及紧邻的缓存或并发辅助放同一文件，不按函数或为目录对称拆文件。
+- `ORG-05 SHOULD` 文件内按「类型与常量 → 导出 `Option` / `WithXxx` → 导出构造 → 私有构造与组装 → 对外入口 → 私有实现 → 共用工具」组织。
 - `ORG-06 SHOULD` 接口实现方法按接口顺序，其余按业务流程或功能分组；同类入口保持一致的校验、读取、处理、返回顺序。
-- `ORG-07 SHOULD` 行为归属于接收者的状态或契约时写方法；构造、无自然接收者的操作可用包级函数，不为挂方法新造类型。
-- `ORG-08 SHOULD` 单一生产调用点默认内联，不为命名步骤、测试调用或预想复用拆碎函数；多处同因变化、保护事务/锁/释放边界，或隔离明显干扰主流程的复杂逻辑时再抽取。
-- `ORG-09 SHOULD` 新增同类结构体时依次排列标识、分类与状态、核心数据、附属信息、时间。包装类型依次放下游 `next`、配置、运行时状态。既有布局涉及二进制协议或无键复合字面量时保留字段顺序。
+- `ORG-07 SHOULD` 行为依赖接收者状态或契约时用方法；构造和无自然接收者的操作用包级函数，不为挂方法新造类型。
+- `ORG-08 SHOULD` 单一生产调用点默认内联，不为命名步骤、测试调用或预想复用拆函数；多处同因变化、保护事务/锁/释放边界，或复杂逻辑干扰主流程时再抽取。
+- `ORG-09 SHOULD` 新增同类结构体依次排列标识、分类与状态、核心数据、附属信息、时间；包装类型依次放 `next`、配置、运行时状态。涉及二进制协议或无键复合字面量的既有布局保留字段顺序。
 
 ## 4. 注释（DOC）
 
 - `DOC-01 MUST`〔lint〕导出的顶层名字有以该名字开头、中文句号结尾的完整 godoc 说明句。
-- `DOC-02 MUST` 包注释紧贴 `package` 行，可用 `Package <包名>` 开头。
-- `DOC-03 MUST` 手写命名函数和方法（含未导出项、测试函数）的声明前加简短注释，以名字开头，说明用途或关键约束。生成代码和匿名回调除外。
-- `DOC-04 MUST` 说明性注释及 `TODO` 用中文，与行为一致。标识符、协议名、工具指令和测试标记保留原文，如 `//go:build`、`// Output:`。
-- `DOC-05 MUST` 同一业务口径跨 Web/RPC/DAO/proto 多处实现或复用时，入口用固定标记写联动注释，列齐须同步的文件或符号与口径边界；相关点互指同一标记，避免改一处漏一处。标记形如 `联动(<短名>)`，可用 ripgrep 检索。
+- `DOC-02 MUST` 包注释紧贴 `package` 行，可以 `Package <包名>` 开头。
+- `DOC-03 MUST` 手写命名函数和方法（含未导出项、测试函数）声明前加以名字开头的简短注释，说明用途或关键约束；生成代码和匿名回调除外。
+- `DOC-04 MUST` 说明性注释及 `TODO` 用中文并与行为一致；标识符、协议名、工具指令和测试标记保留原文，如 `//go:build`、`// Output:`。
+- `DOC-05 MUST` 同一业务口径跨 Web/RPC/DAO/proto 多处实现时，在各入口写固定标记 `联动(<短名>)` 的注释，列齐须同步的文件或符号及口径边界，避免改一处漏一处。
 
 ## 5. 错误（ERR）
 
-- `ERR-01 MUST`〔lint〕处理或返回失败（关闭见 `FLOW-03`）；当前 `errcheck` 未启用 `check-blank`，显式 `_` 丢错仍须审查，后台错误归属见 `CONC-02`。
-- `ERR-02 MUST`〔lint〕错误文案不加句末标点，句首用小写，但专名和缩写保留原大小写。
-- `ERR-03 SHOULD` 包装错误时只补简短操作名，省去重复的 `failed to` 或下层文案。进程内库省略包名，对外 SDK 只在出包边界加一次 `包名 操作: 细节`，如 `wecom GET /x: ...`。
+- `ERR-01 MUST`〔lint〕处理或返回失败（关闭见 `FLOW-03`，后台错误见 `CONC-02`）；`errcheck` 未启用 `check-blank`，显式 `_` 丢错仍须审查。
+- `ERR-02 MUST`〔lint〕错误文案不加句末标点，句首小写，专名和缩写保留原大小写。
+- `ERR-03 SHOULD` 包装错误只补简短操作名，不重复 `failed to` 或下层文案；进程内库省略包名，对外 SDK 只在出包边界加一次 `包名 操作: 细节`，如 `wecom GET /x: ...`。
 - `ERR-04 MUST NOT` 错误字符串以 `pkg:` 开头，来源用日志字段区分。
-- `ERR-05 MUST` 向上返回的失败由决定重试、降级或终止的边界统一报告，避免逐层记录同一条 Error 日志。给调用方匹配的稳定类别用哨兵，需读取结构化字段时用错误类型。
-- `ERR-06 MUST`〔lint〕对外承诺可匹配的错误，原样返回或用 `%w` 补充上下文，调用方用 `errors.Is` / `errors.As` 匹配。内部细节转为领域错误或不保留错误链的消息。协议要求原值时直接返回，如 `io.Reader` 的 `io.EOF`。
-- `ERR-07 MUST NOT` 用 `-1`、`""`、`nil` 等带内值表示业务失败；另返回 `error` 或 `ok`。
-- `ERR-08 MUST NOT` 将输入、配置、环境或依赖失败升级为 panic，或依赖框架 recover 处理正常分支。仅违反程序员前置条件时可 panic。`MustXxx` 仅用于启动期常量。
+- `ERR-05 MUST` 向上传递的失败只在决定重试、降级或终止的边界记录一次，不逐层重复 Error 日志。
+- `ERR-06 MUST`〔lint〕对外承诺可匹配的错误原样返回或用 `%w` 包装，调用方用 `errors.Is` / `errors.As` 匹配；内部细节转为领域错误，协议要求原值时直接返回，如 `io.EOF`。
+- `ERR-07 MUST NOT` 用 `-1`、`""`、`nil` 等带内值表示业务失败，另返回 `error` 或 `ok`。
+- `ERR-08 MUST NOT` 将输入、配置、环境或依赖失败升级为 panic，或依赖框架 recover 处理正常分支；仅违反程序员前置条件时可 panic，`MustXxx` 仅用于启动期常量。
 - `ERR-09 SHOULD` 日志用 `log/slog` 结构化字段：消息固定、变量放字段，如 `logger.Error("save item", "itemId", id, "error", err)`。
-- `ERR-10 MUST` 返回 `error` 的成功路径须交付 nil 接口。具体错误指针为 nil 时显式返回 `nil`，直接把该指针转换成 `error` 会保留动态类型，使调用方的 `err != nil` 成立。[Go FAQ](https://go.dev/doc/faq#nil_error)
+- `ERR-10 MUST` 返回 `error` 的成功路径交付 nil 接口：具体错误指针为 nil 时显式 `return nil`，直接转换会保留动态类型，使调用方 `err != nil` 成立。[Go FAQ](https://go.dev/doc/faq#nil_error)
 
 ## 6. 接口、泛型与 Context（ABST）
 
-- `ABST-01 SHOULD` 参数需要多种实现时，优先接收 `io.Reader`、`io.Writer`、`http.Handler` 等适合的标准接口，或由使用方定义只含所需方法的小接口。返回值默认用具体类型。
-- `ABST-02 SHOULD NOT` 仅为 mock 在生产包预设接口。测试优先用真实 API 或在使用方定义局部替身。
-- `ABST-03 MUST`〔lint〕可自行设计且显式接收 `context.Context` 的新签名将其放在首参，参数名用团队约定 `ctx`。
-- `ABST-04 MUST NOT` 在普通业务结构体中保存请求 Context 或另造 Context 接口。已有外部契约要求随请求对象携带时，将其生命周期限定在该次请求内。
-- `ABST-05 MUST`〔lint〕用 `WithValue` 跨 API 传递请求元数据时采用包私有自定义 key 类型，业务参数显式传入，截止与取消走 Context 自身机制。
-- `ABST-06 MUST` 请求内将已有 `ctx` 传到支持取消的阻塞点。`Read` / `Write` 等固定签名沿用原接口，只承诺底层支持的中断方式。独立后台任务从所有者的 Context 派生，或以 `context.Background()` 为根设置取消或超时。
-- `ABST-07 MUST`〔lint〕派生 Context 时，其 `CancelFunc` 由持有者在所有完成路径调用，移交时写明新持有者，等待退出见 `CONC-02`。
-- `ABST-08 SHOULD` 不同类型共享同一算法时考虑泛型，按行为分派时优先小接口。使用 `cmp`、`slices`、`maps` 等 API 前核对项目支持的最低 Go 版本。
-- `ABST-09 SHOULD` 类型对外承诺实现某个接口、包内又缺少会被编译器检查的赋值或传参时，在适配器旁声明形如 `var _ http.Handler = (*Handler)(nil)` 的断言，使方法签名变化在编译时暴露。[Uber Go Style](https://github.com/uber-go/guide/blob/master/style.md#verify-interface-compliance)
+- `ABST-01 SHOULD` 参数需多种实现时，优先接收 `io.Reader`、`http.Handler` 等标准接口，或由使用方定义只含所需方法的小接口；返回值默认用具体类型。
+- `ABST-02 SHOULD NOT` 仅为 mock 在生产包预设接口；测试优先用真实 API 或在使用方定义局部替身（见 `TEST-07`）。
+- `ABST-03 MUST`〔lint〕自建的新签名显式接收 `context.Context` 时放首参，参数名用 `ctx`。
+- `ABST-04 MUST NOT` 在普通业务结构体中保存请求 Context 或另造 Context 接口；外部契约要求随请求对象携带时，生命周期限定在该次请求内。
+- `ABST-05 MUST`〔lint〕用 `WithValue` 跨 API 传请求元数据时用包私有自定义 key 类型；业务参数显式传入，截止与取消走 Context 自身机制。
+- `ABST-06 MUST` 已有 `ctx` 传到支持取消的阻塞点；`Read` / `Write` 等固定签名只承诺底层支持的中断方式；独立后台任务从所有者 Context 派生，或以 `context.Background()` 为根并设取消或超时。
+- `ABST-07 MUST`〔lint〕派生 Context 的 `CancelFunc` 由持有者在所有完成路径调用，移交时写明新持有者；等待退出见 `CONC-02`。
+- `ABST-08 SHOULD` 不同类型共享同一算法时考虑泛型，按行为分派时优先小接口；使用 `cmp`、`slices`、`maps` 等 API 前核对项目最低 Go 版本。
+- `ABST-09 SHOULD` 类型对外承诺实现某接口而包内没有会被编译器检查的赋值或传参时，在适配器旁声明 `var _ http.Handler = (*Handler)(nil)`，让签名变化在编译时暴露。[Uber Go Style](https://github.com/uber-go/guide/blob/master/style.md#verify-interface-compliance)
 
 ## 7. 并发与所有权（CONC）
 
-- `CONC-01 SHOULD` 函数默认同步完成，由调用方决定是否起 goroutine。确需异步 API 时写明取消、退出、等待和背压语义。
-- `CONC-02 MUST` 启动方负责 goroutine 的退出、等待和错误交接。请求返回后仍须运行的任务移交给有关闭流程的所有者；记录在哪里接收失败，不把调用方停止等待当成任务结束。
-- `CONC-03 SHOULD` channel 容量用 0 或 1；更大容量必须能解释内存上界和背压。
-- `CONC-04 MUST NOT`〔lint〕锁首次使用后不得复制它或包含它的值（含值接收者）；保护私有状态优先用具名锁字段，不把共享同一把锁的指针误判为复制。
-- `CONC-05 SHOULD` 多把锁按职责命名，如 `stateMu`、`mapMu`。
-- `CONC-06 SHOULD` 跨边界传递 slice、map 或其他共享对象时明确所有权。构造后优先只读，只读共享或独占移交可免复制。多方访问且可能写入时，同步访问或充分深拷贝，并在可变共享对象的 godoc 中说明所有权和同步方式。
-- `CONC-07 SHOULD` 为并发承诺测试重叠访问、取消和退出路径；`-race` 只检测实际执行过的路径，环境要求见 `TOOL-02`。
-- `CONC-08 SHOULD` 固定小扇出且只需保序汇总时，优先让任务各写预分配切片的独立下标，等全部结束再读。需首错取消时可用 `errgroup.WithContext`：子任务监听派生 ctx，`Wait` 即使成功也会取消它。流式结果可用 channel；同键在途工作可用 `singleflight` 合并，但它不提供 TTL 缓存。
-- `CONC-09 MUST` 用关闭数据 channel 宣告流结束时，由能确认全部发送已结束的一方关闭一次。下游可提前停止接收时，给仍可能阻塞的发送提供退出路径，如同时监听 `ctx.Done()`。无需广播结束的一次性交接可让 channel 自然回收。[Go Pipelines](https://go.dev/blog/pipelines)
-- `CONC-10 MUST` Gin handler 的 goroutine 需要请求数据时，在启动前提取所需值，或对确需读取的 Gin 上下文取 `c.Copy()` 供只读访问。副本仍共享原请求，`Request.Context()` 会随 handler 返回而取消。需继续运行的任务按 `CONC-02` 移交。[Gin 示例](https://github.com/gin-gonic/gin/blob/v1.11.0/docs/doc.md#goroutines-inside-a-middleware) · [net/http](https://pkg.go.dev/net/http#Request.Context)
+- `CONC-01 SHOULD` 函数默认同步完成，由调用方决定是否起 goroutine；确需异步 API 时写明取消、退出、等待和背压语义。
+- `CONC-02 MUST` 启动方负责 goroutine 的退出、等待和错误交接；请求返回后仍须运行的任务移交给有关闭流程的所有者，并写明在哪里接收失败，不把调用方停止等待当成任务结束。
+- `CONC-03 SHOULD` channel 容量用 0 或 1；更大容量须能解释内存上界和背压。
+- `CONC-04 MUST NOT`〔lint〕锁首次使用后不得复制它或包含它的值（含值接收者）；保护私有状态用具名锁字段，共享同一把锁的指针不算复制。
+- `CONC-05 SHOULD` 跨边界传递 slice、map 等共享对象时明确所有权：构造后优先只读，只读共享或独占移交可免复制；多方访问且可能写入时同步或充分深拷贝，并在 godoc 说明所有权和同步方式。
+- `CONC-06 SHOULD` 固定小扇出且只需保序汇总时，让各任务写预分配切片的独立下标，全部结束后再读；需首错取消时用 `errgroup.WithContext`，其 ctx 在 `Wait` 成功时也会取消。`singleflight` 只合并在途请求，不作 TTL 缓存。
+- `CONC-07 MUST` 用关闭数据 channel 宣告流结束时，由能确认全部发送已结束的一方关闭一次；下游可提前停止接收时给仍可能阻塞的发送提供退出路径，如同时监听 `ctx.Done()`。无需广播结束的一次性交接可不关闭。[Go Pipelines](https://go.dev/blog/pipelines)
+- `CONC-08 MUST` Gin handler 启动的 goroutine 需要请求数据时，启动前提取所需值，或对确需读取的 Gin 上下文取 `c.Copy()` 只读访问；副本的 `Request.Context()` 仍随 handler 返回而取消，需继续运行的任务按 `CONC-02` 移交。[Gin 示例](https://github.com/gin-gonic/gin/blob/v1.11.0/docs/doc.md#goroutines-inside-a-middleware) · [net/http](https://pkg.go.dev/net/http#Request.Context)
 
 ## 8. 接收者与 API 设计（VALUE / API）
 
-- `VALUE-01 MUST NOT` 同一类型混用值接收者和指针接收者。修改 receiver、含锁、大结构体用 `*T`；拿不准用 `*T`。
-
-- `API-01 MUST` 构造函数显式接收必需参数和依赖，应用全部选项，对已知的非法值或冲突返回 error，成功返回的对象即可使用。调用期数据传给操作方法。程序员前置条件见 `ERR-08`。
-- `API-02 SHOULD` 零值可安全使用时说明其默认行为。需要必填配置时提供构造函数，让零值操作返回可识别的错误。
-- `API-03 SHOULD` 多个有默认值的构造参数需要兼容扩展时，优先采用函数式选项。选项类型与设置函数按 `NAME-13`、`NAME-14` 命名。
-- `API-04 MUST` 采用函数式选项时按传入顺序应用，标量和回调最后一次生效，集合累加，跳过 nil 选项。选项可接收指针或数值时，在 godoc 写明 nil 或非正值的处理方式。
-- `API-05 MUST NOT` 暴露在调用点无法判断含义、单位或作用范围的参数，如 `Open(addr, false, true)`。使用具名类型、有语义的函数或参数结构表达歧义项。
-- `API-06 MUST` Go 业务接口中的时刻用 `time.Time`，间隔用 `time.Duration`。在序列化或既有协议边界按约定格式和单位转换。
-- `API-07 MUST` 对外数据格式明确字段名、空值和省略行为，并在编解码边界测试。JSON / YAML 传输结构中，参与默认编解码的字段显式写 tag，有意排除的导出字段写 `-`。仅在相应传输类型上维护这些 tag。
-- `API-08 MUST NOT` 在普通 Go 集合 API 中赋予 nil 切片与空切片不同的业务含义。协议区分缺省、`null` 或 `[]` 时在传输边界建模。
-- `API-09 MUST NOT` 在 `init` 启动 goroutine，或执行能由 `main` / 构造函数显式完成的初始化。仅在 `main` 决定进程退出，库通过返回值报告失败。
-- `API-10 MUST NOT` 用可变包级变量保存请求状态或业务配置。按调用或实例注入相应数据。
+- `VALUE-01 MUST NOT` 同一类型混用值接收者和指针接收者；修改 receiver、含锁或大结构体用 `*T`，拿不准用 `*T`。
+- `API-01 MUST` 构造函数显式接收必需参数和依赖、应用全部选项，对已知非法值或冲突返回 error，成功返回的对象即可用；调用期数据传给操作方法，程序员前置条件见 `ERR-08`。
+- `API-02 SHOULD` 零值可安全使用时说明默认行为；需要必填配置时提供构造函数，让零值操作返回可识别的错误。
+- `API-03 SHOULD` 多个带默认值的构造参数需兼容扩展时用函数式选项，类型与设置函数按 `NAME-11`、`NAME-12` 命名。
+- `API-04 MUST` 函数式选项按传入顺序应用：标量和回调取最后一次，集合累加，nil 选项跳过；接收指针或数值的选项在 godoc 写明 nil 或非正值的处理。
+- `API-05 MUST NOT` 暴露调用点无法判断含义、单位或作用范围的参数，如 `Open(addr, false, true)`；用具名类型、有语义的函数或参数结构表达歧义项。
+- `API-06 MUST` Go 业务接口的时刻用 `time.Time`，间隔用 `time.Duration`；序列化或既有协议边界按约定格式和单位转换。
+- `API-07 MUST` 对外数据格式在编解码边界测试字段名、空值与省略行为；JSON / YAML 传输结构中参与默认编解码的字段显式写 tag，有意排除的导出字段写 `-`，tag 只放在传输类型上。
+- `API-08 MUST NOT` 在普通 Go 集合 API 中赋予 nil 切片与空切片不同的业务含义；协议区分缺省、`null` 或 `[]` 时在传输边界建模。
+- `API-09 MUST NOT` 在 `init` 启动 goroutine，或执行能由 `main` / 构造函数显式完成的初始化；仅 `main` 决定进程退出，库通过返回值报告失败。
+- `API-10 MUST NOT` 用可变包级变量保存请求状态或业务配置，按调用或实例注入。
 - `API-11 MUST NOT`〔lint〕遮蔽项目 Go 版本的内建标识符，如 `error`、`string`、`len`、`new`。
-- `API-12 SHOULD` 需要多个独立状态或配置时，用可实例化类型承载行为，包级快捷入口委托给同一实现。
-- `API-13 MUST NOT` 仅为预想需求引入实例、配置结构或函数式选项。接口有可用默认值时才将对应参数设为可选。
-- `API-14 SHOULD` 让 `main` 统一处理退出，将需要 defer 清理的业务放在返回 error 的 `run` 中。
-- `API-15 SHOULD NOT` 在导出结构体中嵌入仅供实现使用的类型。使用具名字段委托，避免提升的方法意外成为公开 API。
+- `API-12 SHOULD` 需要多个独立状态或配置时用可实例化类型承载行为，包级快捷入口委托给同一实现。
+- `API-13 MUST NOT` 仅为预想需求引入实例、配置结构或函数式选项；接口有可用默认值时才将对应参数设为可选。
+- `API-14 SHOULD` 让 `main` 统一处理退出，把需要 defer 清理的业务放在返回 error 的 `run` 中。
+- `API-15 SHOULD NOT` 在导出结构体中嵌入仅供实现使用的类型；用具名字段委托，避免提升的方法意外成为公开 API。
 
 ## 9. 控制流与资源（FLOW）
 
-- `FLOW-01 MUST`〔lint〕先处理错误或跳过条件，需要结束当前函数或迭代时直接 `return` 或 `continue`，已终止的分支后省去 `else`，让成功路径保持平坦。
-- `FLOW-02 MUST`〔lint〕单类型断言检查 `ok`；即使失败代表程序错误也显式处理，不把无检查断言当成 `forcetypeassert` 的例外。
-- `FLOW-03 MUST` 持有资源的一方在所有路径释放它。若 `Flush` / `Close` 可能报告写入失败，成功前检查并传播该错误，已有主错误时不覆盖；无需为此强制具名返回。
-- `FLOW-04 MUST NOT` 在长循环里对每次迭代的资源用 `defer` 释放；把单次迭代抽成函数，或在迭代末尾显式关闭。
+- `FLOW-01 MUST`〔lint〕先处理错误或跳过条件，需结束当前函数或迭代时直接 `return` / `continue`，已终止的分支后省去 `else`，让成功路径平坦。
+- `FLOW-02 MUST`〔lint〕单类型断言检查 `ok`；失败代表程序错误时也显式处理，不作 `forcetypeassert` 的例外。
+- `FLOW-03 MUST` 持有资源的一方在所有路径释放它；`Flush` / `Close` 可能报告写入失败时成功前检查并传播，已有主错误时不覆盖，无需具名返回。
+- `FLOW-04 MUST NOT` 在长循环里对每次迭代的资源用 `defer` 释放；把单次迭代抽成函数或在迭代末尾显式关闭。
 
-## 10. 参考
+## 10. 测试（TEST）
 
-参考：[Effective Go](https://go.dev/doc/effective_go)、[Code Review Comments](https://go.dev/wiki/CodeReviewComments)、[Go Doc Comments](https://go.dev/doc/comment)、[Google Go Style](https://google.github.io/styleguide/go/)、[Uber Go Style](https://github.com/uber-go/guide/blob/master/style.md)、[Go 安全实践](https://go.dev/doc/security/best-practices)。
+- `TEST-01 MUST` 表驱动用例用 `t.Run(tc.name, ...)` 建子测试，名称取用例名或场景，不写序号或空串；名称是 `-run` 的筛选键，空白会被替换为下划线。
+- `TEST-02 MUST`〔lint〕接收 `*testing.T` 的辅助函数首行调用 `t.Helper()`，失败才报告在调用处。
+- `TEST-03 MUST` 辅助函数创建且供测试使用的资源用 `t.Cleanup` 释放，不返回关闭函数、不要求调用方记得 `defer`；临时目录和环境变量优先用 `t.TempDir()`、`t.Setenv()`。
+- `TEST-04 MUST NOT`〔lint〕对依赖进程级状态（环境变量、工作目录、全局变量、固定路径文件）的测试调用 `t.Parallel()`；并行只用于状态隔离的子测试，`t.Setenv`、`t.Chdir` 与并行并用会 panic（lint 只查父子 `t.Parallel` 一致性）。
+- `TEST-05 MUST NOT`〔lint〕在测试 goroutine 之外调用 `t.Fatal*`、`t.FailNow` 或 `t.SkipNow`；goroutine 内用 `t.Error*`，或把结果送回测试 goroutine 再断言（lint 只查 `go` 语句和 `t.Run` 闭包内的调用）。
+- `TEST-06 MUST NOT` 用 `time.Sleep` 等待异步结果；用通道、`WaitGroup`、`errgroup.Wait` 或同步接口换取确定性。Go 1.25+ 的 `testing/synctest` 气泡内走虚拟时钟，不受此限。
+- `TEST-07 SHOULD` 替身在使用方的 `_test.go` 中按被测代码实际依赖的小接口定义（呼应 `ABST-02`），不为测试在生产包导出接口。
+- `TEST-08 MUST` golden 文件放 `testdata/` 并纳入版本控制，只通过 `-update` 标志更新；缺少 golden 时测试失败而不是自动生成。
+- `TEST-09 SHOULD` 使用 testify 时，`require` 用于前置条件（构造成功、无错误），`assert` 用于断言，让一次运行报告全部失败。
+- `TEST-10 SHOULD` 通过导出 API 验证可观察行为（返回值、输出、副作用），不断言私有字段、内部调用次数等实现细节，实现重构不应牵动测试。
+- `TEST-11 MUST` 对承诺并发安全的路径写重叠访问、取消和退出的测试，并在支持 race 的 runner 上以 `-race` 执行（`TOOL-02`）；`-race` 只检测实际执行过的路径。

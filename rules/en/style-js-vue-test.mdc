@@ -10,10 +10,10 @@ Apply the [JS/TS rules](style-js-ts.mdc) ([remote copy](https://github.com/zhuud
 
 ## Behavior and isolation
 
-- `QA-01 SHOULD` Assert public contracts. Check function results and errors, and the state transitions of store actions. Drive components through props, slots or user actions and assert against the DOM or emitted events. Prefer role and accessible name to locate interactive elements.
+- `QA-01 SHOULD` Assert public contracts: function results and errors, the state transitions of store actions, and components driven through props, slots or user actions and asserted against the DOM or emitted events. Prefer role and accessible name to locate interactive elements.
 - `QA-02 SHOULD` Use the project's test stack. Exercise behavior in a real browser when results depend on actual layout, focus movement, dragging or hydration. For visual regressions, cover the affected themes, viewports and states.
-- `QA-04 MUST` Wait for the state the assertion needs. Await `trigger()`, `setValue()` or `nextTick()` for Vue DOM updates. For external requests, resolve or reject the mock, then wait for callbacks and rendering (e.g. with `flushPromises()`). Browser assertions can retry until the expected state appears. Never use a fixed delay to guess when work has finished.
-- `QA-06 SHOULD` For a composable with side effects, unmount it and then dispatch the event, advance the timer or settle the old request. Verify that resources were released or that the operation did not overwrite state.
-- `QA-08 SHOULD` Mock external responses at the existing service or network boundary. Isolate stores, mocks and clocks so each test can run independently and in any order.
-
-See [Vue Test Utils asynchronous updates](https://github.com/vuejs/test-utils/blob/main/docs/guide/advanced/async-suspense.md) and [Playwright testing practices](https://github.com/microsoft/playwright/blob/main/docs/src/best-practices-js.md).
+- `QA-03 MUST` Wait for the state the assertion needs. Await `trigger()`, `setValue()` or `nextTick()` for Vue DOM updates. For external requests, resolve or reject the mock before waiting for callbacks and rendering (e.g. `flushPromises()`). Use auto-retrying assertions in the browser and never a fixed delay to guess when work has finished.
+- `QA-04 SHOULD` For a composable with side effects, unmount it and then dispatch the event, advance the timer or settle the old request. Verify that resources were released or that the operation did not overwrite state.
+- `QA-05 SHOULD` Mock external responses at the existing service or network boundary. Isolate stores, mocks and clocks per test so each runs independently and in any order.
+- `QA-06 MUST` Use fake timers only in tests that depend on advancing time and restore real timers in `afterEach`. Timer-based waits such as `flushPromises()` freeze under fake timers; advance them with `advanceTimersByTimeAsync` ([Vitest](https://vitest.dev/api/vi.html#vi-usefaketimers)).
+- `QA-07 MUST` Hoisted mock factories such as `vi.mock` may reference only variables declared with `vi.hoisted()` ([why](https://vitest.dev/api/vi.html#vi-hoisted)), never other module-level variables.
