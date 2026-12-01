@@ -63,8 +63,11 @@ Read only the modules relevant to the task; more than one may apply. Cursor load
 - `RISK-03 MUST NOT` remove input validation, authorization, tenant isolation, injection defenses, transaction or idempotency safeguards, error handling or necessary observability merely to shorten or speed up code.
 - `RISK-04 MUST` When delivering a change, report applicable risks, implemented controls and outstanding `TODO(risk)` items; if none apply, say so briefly in the language of the reply.
 
-## 6. Evidence, verification and delivery
+## 6. Evidence and verification
 
 - Distinguish verified facts, inferences, recommendations and assumptions. Cite files or symbols actually inspected and label proposed files or methods as planned.
 - Behavior changes, fixes and material risks SHOULD have tests that distinguish expected behavior from the failure. Add coverage when existing tests miss the case. Run relevant tests, lint and builds available in the project. You MUST run critical-path tests. If the environment or a dependency prevents a run, state why and what remains unverified.
-- In the delivery, lead with the purpose, outcome, impact and verification, then report risks under `RISK-04`. When files change, you MUST include clickable file links, line numbers and what changed there. For verification, identify the command or inspection, level (static inspection, mock, real dependency or target environment) and status (passed, failed or not run). Limit conclusions to what the checks cover.
+
+## 7. Delivery (DLV)
+
+- `DLV-01 MUST` When delivering a change, lead with its purpose, outcome, impact and verification, then report risks under `RISK-04`. For each changed file, give a clickable link, line numbers and what changed there. For each verification, give the command or inspection, its level (static inspection, mock, real dependency or target environment) and its status (passed, failed or not run). Limit conclusions to what the checks cover.
