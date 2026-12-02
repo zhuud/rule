@@ -1,28 +1,29 @@
 ---
-description: Use for scope, theming, layout and accessibility in CSS, Sass, Less and Vue style blocks. Vue rules cover component state and events.
+description: Use when writing, changing or reviewing CSS, Sass, Less and Vue style blocks. Covers scope and overrides, layout, motion and accessibility (including focus and semantics in templates). Component state and events belong to the Vue rules.
 globs: "**/*.css, **/*.scss, **/*.less, **/*.vue"
 alwaysApply: false
 ---
 
-# CSS, Sass and Less
+# CSS / Sass / Less conventions
 
-Apply [general.mdc](general.mdc) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)). For user-controlled styles, apply the [web security rules](style-web-engineering.mdc#security).
+Depends on: [general rules](general.mdc) (if missing, read the [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)); for user-controlled styles see the [security section](style-web-engineering.mdc#security).
 
-## Scope and overrides
+## Style scope and overrides
 
-- `UI-01 MUST` Use the project's existing styling and theming system.
-- `UI-02 SHOULD` Scope component styles locally by default and put shared resets, typography and themes in the global entry point. Follow project class naming, defaulting to kebab-case names for structure or state.
-- `UI-03 SHOULD` Reuse semantic tokens (such as `--color-danger-bg`). Put theme variables on the theme container and component variables on the component root. Give supported overrides a default or theme contract that works independently of internal DOM structure.
-- `UI-04 MUST NOT` use ID selectors for component styling.
-- `UI-05 SHOULD` Keep selector specificity low and limit nesting to two levels by default. Reserve deep selectors, global selectors and `!important` for specific override boundaries.
+- `UI-01 MUST` Keep to the project's existing styling and theme system.
+- `UI-02 SHOULD` Scope component styles locally by default, and put shared resets, typography and themes in the global entry. Follow the project's class naming; without one, use kebab-case that expresses structure or state.
+- `UI-03 SHOULD` Reuse semantic tokens (such as `--color-danger-bg`); theme variables go on the theme container and component variables on the component root. Give public overrides a default or a theme contract so that callers need not depend on internal DOM.
+- `UI-04 SHOULD` Keep specificity low and nesting to two levels by default; use deep selectors, global selectors or `!important` only at a real override boundary.
+- `UI-05 SHOULD` Write new Sass with `@use` / `@forward` and add no further `@import`, which is deprecated ([docs](https://sass-lang.com/documentation/at-rules/import/)); divide with `math.div`.
 
 ## Layout, motion and accessibility
 
-- `UI-06 SHOULD` Reserve dimensions or an aspect ratio for asynchronous media. Let text controls grow with labels and font size, and define wrapping or truncation for unbroken strings such as URLs.
-- `UI-07 SHOULD` Prefer normal flow. When a flex or grid item's automatic minimum size keeps it from shrinking, override the minimum size only on the affected axis.
-- `UI-08 SHOULD` Manage overlays with the project's layer tokens after checking the containing stacking context.
-- `UI-09 SHOULD` Reduce nonessential motion for `prefers-reduced-motion` while preserving state feedback. Prefer animating `transform` or `opacity`.
-- `UI-10 MUST` Use links with `href` for navigation and buttons for actions. Set `type="button"` on non-submit buttons inside forms.
-- `UI-11 MUST` Give controls and icon buttons accessible names. Describe the invalid field and its error in text.
-- `UI-12 SHOULD` Move focus into a modal dialog when it opens, keep Tab and Shift+Tab within it and let Escape close it. Restore focus to the trigger or the next logical target on close. Allow focus to leave nonmodal overlays.
-- `UI-13 SHOULD` Use [WCAG 2.2](https://www.w3.org/TR/WCAG22/) AA to check keyboard access, visible focus and meaningful focus order: contrast of at least 4.5:1 for normal text, 3:1 for large text, and 3:1 against adjacent colors for visual information needed to identify controls, states or graphics, subject to the relevant criterion's exceptions.
+- `UI-06 SHOULD` Reserve size or aspect ratio for asynchronous media; let text controls grow with font size and copy, and choose wrapping or truncation for long strings such as URLs.
+- `UI-07 SHOULD` Prefer normal document flow; when a flex or grid item is stretched by its automatic minimum size, adjust the minimum size only on the affected axis.
+- `UI-08 SHOULD` Manage floating elements with the project's z-index token, checking the stacking context they belong to first.
+- `UI-09 SHOULD` Respond to `prefers-reduced-motion` by reducing non-essential motion while keeping state feedback; animate with `transform` or `opacity` where possible.
+- `UI-10 MUST NOT` Remove the keyboard focus outline (such as `outline: none`) without a visible `:focus-visible` replacement.
+- `UI-11 MUST` Use links with `href` for navigation and buttons for actions; set `type="button"` explicitly on non-submit buttons inside forms.
+- `UI-12 MUST` Give controls and icon buttons an accessible name, and state the failing field and the reason in text when a form reports an error.
+- `UI-13 SHOULD` Move focus into a modal when it opens, keep Tab and Shift+Tab inside it, support Escape to close, and return focus to the trigger or the next sensible place on close; non-modal overlays keep a path for moving focus out.
+- `UI-14 SHOULD` Check keyboard operation, visible focus and focus order against [WCAG 2.2](https://www.w3.org/TR/WCAG22/) AA: a contrast ratio of at least 4.5:1 for normal text and 3:1 for large text, and at least 3:1 against adjacent colours for information needed to identify controls, states or graphics, with exemptions per the relevant criterion.

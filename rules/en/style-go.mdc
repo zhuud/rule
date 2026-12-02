@@ -1,128 +1,124 @@
 ---
-description: Go coding conventions covering the team's departures from official guidance, common pitfalls and tool-enforced scope: naming, organization, comments, errors, interfaces and Context, concurrency, APIs, control flow and testing. Use when writing, modifying or reviewing Go files.
+description: Use when writing, modifying or reviewing Go code, or when configuring CI gates for a Go project. Covers the team's conventions beyond the official guidance, idioms that change with the Go version and common pitfalls: tooling and CI gates, naming, organization, comments, errors, Context, concurrency, APIs, resources and testing. Does not cover proto or HTTP API design, or MySQL schemas.
 globs: "**/*.go"
 alwaysApply: false
 ---
 
 # Go coding conventions
 
-Apply [general.mdc](general.mdc) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)). These conventions bind handwritten code only and never override existing public API contracts: regenerate generated files from their definitions and keep the required names, signatures and layouts of external bindings.
+Depends on: [general rules](general.mdc) (if missing, read the [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)).
 
-## 1. Tooling (TOOL)
+These rules bind handwritten code only and never override an existing public API contract: external interfaces and protocol bindings keep their established names, signatures and layouts.
 
-- `TOOL-01 MUST`〔lint〕 Format with `gofmt -s` and `goimports`. Before committing, require a clean `golangci-lint fmt --diff` and passing `golangci-lint run` and `go vet ./...`.
-- `TOOL-02 MUST` Gate merges on formatting, lint and `go test ./...`. On a race-capable runner (cgo enabled with the C toolchain), also require `go test -race ./...` to pass; on other platforms report the race check as not run.
-- `TOOL-03 SHOULD` For published libraries with a declared platform matrix, compile for every supported platform in CI.
-- `TOOL-04 SHOULD` For libraries with performance commitments, run critical benchmarks against the baseline in CI and block regressions beyond the threshold.
-- `TOOL-05 SHOULD` Run `govulncheck ./...` in CI. Block reachable vulnerabilities or record the reason for an exemption.
+## 1. Tooling and versions (TOOL)
+
+- `TOOL-01 MUST`〔lint〕 Before delivering, confirm on the affected packages that `golangci-lint fmt --diff` prints nothing and that `golangci-lint run`, `go vet` and `go test` pass; add `-race` to `go test` when the change touches concurrency.
+- `TOOL-02 MUST` Write new code in the current form that the `go` version in `go.mod` already provides, never the old form in the left column below. With a Go 1.26+ toolchain, self-check with `go fix -diff <package>`: new code should draw no rewrite suggestions.
+
+| Old form | Current form | Since |
+|---|---|---|
+| `interface{}` | `any` | 1.18 |
+| Hand-written min/max, contains, sort, clone or clear | `min` / `max` / `clear`, `slices`, `maps`, `cmp` | 1.21 |
+| `for i := 0; i < n; i++`; `v := v` inside a loop | `for i := range n`; loop variables are per-iteration, so use them directly | 1.22 |
+| `context.Background()` in tests; `for i := 0; i < b.N; i++` | `t.Context()` (except in `t.Cleanup` callbacks, where it is already canceled); `for b.Loop()` | 1.24 |
+| `wg.Add(1)` + `go func() { defer wg.Done(); … }()` | `wg.Go(func() { … })` | 1.25 |
+| `var e *T` + `errors.As(err, &e)`; a temporary variable or `ptr(v)` helper that exists only to take an address | `errors.AsType[*T]`; `new(v)` | 1.26 |
+
+- `TOOL-03 MUST` When configuring or changing CI, gate merges on formatting, lint and `go test ./...`. On a runner that supports the race detector (outside macOS this takes cgo and a C toolchain), `go test -race ./...` must pass too; where it is unsupported, mark the race check as not run in the pipeline.
+- `TOOL-04 SHOULD` When configuring or changing CI: cross-compile a published library over its declared platform matrix; for a library with performance commitments, run the key benchmarks against a baseline and block the merge when a regression exceeds the threshold; run `govulncheck ./...` and, on a reachable vulnerability, block the merge or record why it is exempt.
 
 ## 2. Naming (NAME)
 
-- `NAME-01 MUST`〔lint〕 Use MixedCaps for identifiers. File names may contain underscores.
-- `NAME-02 MUST` Use a lowercase, singular, single word for package names. Match the `package` name to the final directory segment.
-- `NAME-03 MUST NOT` use vague package names: `util`, `common`, `misc`, `helper`, `lib`, `api` or `types`.
-- `NAME-04 MUST NOT`〔lint〕 repeat the package name in an exported identifier. Use `http.Server`, not `http.HTTPServer`.
-- `NAME-05 MUST` Keep initialisms in team-defined identifiers consistently cased (`JSONDecoder`, `DB`), but spell ID as `Id` (`userId`, `UserId`) and use `id` for a standalone private name. Keep the spelling required by external interfaces and protocol keys.
-- `NAME-06 MUST`〔lint〕 Use the conventional short receiver name consistently for each type. Receivers are exempt from the full-name requirement in `NAME-10`.
-- `NAME-07 MUST NOT` prefix ordinary getters with `Get`. Use `Fetch`, `Load` or `Compute` for blocking or fallible reads.
-- `NAME-08 MUST` Prefix exported enum values with their type, as in `FormatJSON`. Never let the zero value accidentally represent a valid business value: use `Unspecified`, `Unknown` or start at 1. When zero is the API default (`API-02`), you may use iota 0 for it and document it in godoc.
-- `NAME-09 MUST`〔lint〕 Name package sentinel errors `ErrXxx` / `errXxx`. The `XxxError` suffix on error types is checked in review.
-- `NAME-10 MUST` Use full role names for parameters and cross-statement locals. Loop indices and idiomatic short names such as `n`, `ok`, `ctx`, `err`, `buf`, `mu` and `d` are exceptions. Use fixed role names: `options ...Option` / `option`, `config` for configuration closures and `next` for a wrapped downstream object.
-- `NAME-11 MUST` Use singular names for single entities or callbacks and plurals for collections of records. Name a single functional option `Option`; a single piece of call-time data may use an `XxxOption struct`. Name settings by lifetime: `Config` for long-lived settings, `Options` for per-call settings, even with a single field.
-- `NAME-12 SHOULD` Use `WithXxx` for setter functions and verbs for actions. Give later option types a role prefix when a package has several families. Use `newXxx` for private constructors and keep implementation types private.
+- `NAME-01 MUST NOT` create grab-bag packages (`util`, `common`, `misc`, `helper`, `lib` and the like), or `api` / `types` packages that only collect interfaces and type definitions; a package name says what the package provides.
+- `NAME-02 MUST NOT`〔lint〕 repeat the package name in an exported name: write `user.Service`, not `user.UserService`.
+- `NAME-03 MUST`〔lint〕 Keep an initialism in an identifier you define in one case throughout (`JSONDecoder`, `httpClient`), except ID, which is spelled `Id` (`userId`, `UserId`; a standalone unexported name is `id`). External interface methods and protocol keys keep their original spelling.
+- `NAME-04 MUST NOT` prefix an ordinary getter with `Get`; use `Fetch`, `Load` or `Compute` for a read that blocks or can fail.
+- `NAME-05 MUST` Never let an enum's zero value stand for a valid business value: start at `iota + 1`, or reserve 0 for `Unspecified` / `Unknown`. The exception is a zero value that is the default behavior documented in godoc.
+- `NAME-06 MUST` Use full role names for parameters and for locals that live across statements; receivers, loop indices and idiomatic short names such as `n`, `ok`, `ctx`, `err`, `buf`, `mu` and `d` are exempt. Fixed role names: `options ...Option` / `option` for options, `config` for a configuration closure, `next` for the wrapped downstream.
+- `NAME-07 MUST` Use the singular for a single entity or callback and the plural for a collection of records. The type of a single functional option is `Option`; a single piece of call-time data may be an `XxxOption struct`. Name a set of settings by its lifetime, `Config` when long-lived and `Options` when per-call, even with a single field.
+- `NAME-08 SHOULD` Name setter-style functions `WithXxx` and action-style ones with a verb. When a package has several option families, give the later families' types a role prefix. Name private constructors `newXxx` and keep implementation types unexported.
 
 ## 3. Code organization (ORG)
 
-- `ORG-01 MUST`〔lint〕 Use `goimports` to separate standard and nonstandard imports when both are present; keep any extra repository-local group consistent within the repository.
-- `ORG-02 MUST NOT`〔lint〕 use dot imports. The only exception is a dependency cycle that forces a test into an external test package and needs unqualified access; document the exemption on the import line.
-- `ORG-03 MUST NOT`〔lint〕 rely on unexplained blank imports in ordinary libraries. `main`, tests and entry points that need the effect (such as `embed` for `//go:embed`) are exempt; document the reason in libraries.
-- `ORG-04 SHOULD` Keep one capability's entry point, implementation and closely related cache or concurrency helpers in one file. Do not split per function or for directory symmetry.
-- `ORG-05 SHOULD` Order a file as types and constants, exported `Option` / `WithXxx`, exported constructors, private constructors and assembly, public entry points, private implementations, then shared utilities.
-- `ORG-06 SHOULD` Order implementing methods like their interface; otherwise group by workflow or function. Keep validation, reading, processing and returning in a consistent order across comparable entry points.
-- `ORG-07 SHOULD` Use methods for behavior tied to receiver state or its contract. Use package functions for constructors and operations without a natural receiver; do not invent a type to host methods.
-- `ORG-08 SHOULD` Inline a single production use by default. Do not extract functions merely to name a step, support a test caller or anticipate reuse. Extract when several sites change together, a transaction, lock or release boundary needs protecting, or complexity obscures the main flow.
-- `ORG-09 SHOULD` In new structs of a similar kind, order fields by identity, classification and status, core data, supporting information, then time; in wrappers, the downstream `next`, configuration, then runtime state. Keep the field order of existing layouts that binary protocols or unkeyed composite literals depend on.
+- `ORG-01 SHOULD` Put packages that other modules are not meant to import under `internal/`; move one out only when it must be offered externally.
+- `ORG-02 SHOULD` Keep one capability's entry point, implementation and closely related cache or concurrency helpers in one file; do not split per function or for directory symmetry.
+- `ORG-03 SHOULD` Order a file as: types and constants → exported `Option` / `WithXxx` → exported constructors → private constructors and assembly → public entry points → private implementation → shared utilities.
+- `ORG-04 SHOULD` Order the methods that implement an interface as the interface declares them and group the rest by workflow or function; comparable entry points keep the same order of validating, reading, processing and returning.
+- `ORG-05 SHOULD` Use a method when behavior depends on the receiver's state or contract; use package-level functions for constructors and operations without a natural receiver, and do not invent a type just to hang methods on.
+- `ORG-06 SHOULD` Inline logic that has a single production call site by default; do not extract a function to name a step, ease testing or anticipate reuse. Extract only when several sites change for the same reason, when a transaction, lock or release boundary must be protected as a whole, or when complex logic obscures the main flow.
+- `ORG-07 SHOULD` Order the fields of new structs of the same kind as identity → classification and status → core data → supporting information → time, and those of wrapper types as `next` → configuration → runtime state; do not reorder existing structs for this.
 
 ## 4. Comments (DOC)
 
-- `DOC-01 MUST`〔lint〕 Give each exported top-level name a complete godoc sentence starting with the name and ending with a Chinese full stop.
-- `DOC-02 MUST` Place the package comment immediately above `package`. It may start with `Package <name>`.
-- `DOC-03 MUST` Precede each handwritten named function or method, including unexported and test functions, with a short comment starting with its name and stating its purpose or a key constraint. Generated code and anonymous callbacks are exempt.
-- `DOC-04 MUST` Write explanatory comments and `TODO` items in Chinese and keep them consistent with behavior. Preserve identifiers, protocol names, tool directives and test markers such as `//go:build` and `// Output:` verbatim.
-- `DOC-05 MUST` When Web, RPC, DAO or proto code shares a business definition, add a comment with the fixed marker `联动(<短名>)` at each entry point, listing every file or symbol that must change together and the scope of the definition, so that one site is never changed without the others.
+- `DOC-01 MUST`〔lint〕 Give every exported top-level name a complete godoc sentence that starts with the name and ends with a Chinese full stop.
+- `DOC-02 MUST` Precede every handwritten named function and method, unexported and test functions included, with a short comment that starts with its name and states its purpose or a key constraint; anonymous callbacks are exempt.
+- `DOC-03 MUST` Write explanatory comments and `TODO`s in Chinese; keep identifiers, protocol names, tool directives and test markers such as `//go:build` and `// Output:` verbatim.
+- `DOC-04 MUST` When one business definition is implemented in several places across Web, RPC, DAO and proto, add a comment with the fixed marker `联动(<短名>)` at each entry point, listing every file or symbol that must change together and the bounds of the definition.
 
-## 5. Errors (ERR)
+## 5. Errors and logging (ERR)
 
-- `ERR-01 MUST`〔lint〕 Handle or return failures (see `FLOW-03` for closing errors and `CONC-02` for background errors). `errcheck` here does not enable `check-blank`, so review explicit `_` discards.
-- `ERR-02 MUST`〔lint〕 Omit terminal punctuation in error strings and start lowercase, keeping the case of proper nouns and initialisms.
-- `ERR-03 SHOULD` Wrap errors with a short operation name only, without repeating `failed to` or the cause text. In-process libraries omit the package name; a public SDK adds `package operation: detail` once at its boundary, as in `wecom GET /x: ...`.
-- `ERR-04 MUST NOT` prefix error strings with `pkg:`. Identify the source with log fields.
-- `ERR-05 MUST` Log a propagated failure once, at the boundary that decides whether to retry, degrade or stop; do not repeat the same Error log at every layer.
-- `ERR-06 MUST`〔lint〕 Return errors you promise callers can match unchanged or wrapped with `%w`; callers match them with `errors.Is` / `errors.As`. Translate internal details into domain errors, and return exact values when a protocol requires them, such as `io.EOF`.
-- `ERR-07 MUST NOT` use in-band values such as `-1`, `""` or `nil` to signal business failure. Return an additional `error` or `ok`.
-- `ERR-08 MUST NOT` panic on input, configuration, environment or dependency failures, or rely on framework recovery for normal control flow. Panic only for violated programmer preconditions, and keep `MustXxx` for startup constants.
-- `ERR-09 SHOULD` Use structured `log/slog` fields: keep the message fixed and put variables in fields, as in `logger.Error("save item", "itemId", id, "error", err)`.
-- `ERR-10 MUST` Return a nil interface on the success path of a function returning `error`. When a concrete error pointer is nil, `return nil` explicitly; converting the pointer preserves its dynamic type and makes the caller's `err != nil` true. [Go FAQ](https://go.dev/doc/faq#nil_error)
+- `ERR-01 MUST`〔lint〕 Handle or propagate every error return value; when one really can be ignored, write `_ =` explicitly and note why.
+- `ERR-02 SHOULD` When wrapping an error, add only this layer's operation name (as in `load config: %w`): no `failed to`, no repeat of the lower layer's text and no package name. Only a public SDK adds `package operation: detail` once, where the error leaves the package's exported boundary, as in `wecom GET /x: ...`.
+- `ERR-03 MUST NOT` start an error message with `package:` (as in `wecom: ...`); the SDK boundary prefix in `ERR-02` also takes only the `package operation:` form. Tell error sources apart with log fields.
+- `ERR-04 MUST NOT` both write an Error log and return the same error to the caller; log it once, in the layer that finally disposes of it (retries, degrades, aborts or answers the caller).
+- `ERR-05 SHOULD` Commit to only a few matchable sentinels or error types per package. Replace lower-level errors that should stay hidden with the package's own, and return protocol-defined values such as `io.EOF` as they are, unwrapped.
+- `ERR-06 MUST NOT` use an in-band value such as `-1`, `""` or `nil` to signal failure or not-found (`return nil, nil` included); return an additional `error` or `ok`.
+- `ERR-07 MUST NOT` panic on input, configuration, environment or dependency failures, or rely on the framework's recover for a normal branch. Panic only on a violated programmer precondition, and use `MustXxx` only for startup constants.
+- `ERR-08 MUST` Return the literal `nil` on the success path and declare the error result as plain `error`: a nil concrete error pointer (such as `*MyError`) returned as `error` still makes the caller's `err != nil` true. [Go FAQ](https://go.dev/doc/faq#nil_error)
+- `ERR-09 SHOULD` Use a fixed string as the log message and put variables in structured fields; use `log/slog` when introducing logging.
 
-## 6. Interfaces, generics and Context (ABST)
+## 6. Interfaces and Context (ABST)
 
-- `ABST-01 SHOULD` When a parameter accepts multiple implementations, prefer a standard interface such as `io.Reader` or `http.Handler`, or define a small interface on the consuming side with only the methods it needs. Return concrete types by default.
-- `ABST-02 SHOULD NOT` introduce an interface in a production package solely for mocking. Prefer the real API or a local double defined on the consuming side (see `TEST-07`).
-- `ABST-03 MUST`〔lint〕 Put `context.Context` first in new signatures you control that take it explicitly, and name it `ctx`.
-- `ABST-04 MUST NOT` store a request Context in an ordinary business struct or define a substitute Context interface. When an external contract requires a request object to carry its Context, limit its lifetime to that request.
-- `ABST-05 MUST`〔lint〕 Use a package-private key type with `WithValue` for request metadata that crosses API boundaries. Pass business parameters explicitly and use the Context mechanisms for deadlines and cancellation.
-- `ABST-06 MUST` Pass an existing `ctx` to blocking operations that support cancellation; fixed signatures such as `Read` / `Write` promise only the interruptions the implementation supports. Derive independent background work from its owner's Context or root it at `context.Background()` with cancellation or a timeout.
-- `ABST-07 MUST`〔lint〕 Have the owner call a derived Context's `CancelFunc` on every completion path and name the new owner when transferring it. For waiting on task exit, see `CONC-02`.
-- `ABST-08 SHOULD` Consider generics when several types share one algorithm, and prefer small interfaces for behavior-based dispatch. Check the project's minimum Go version before using APIs such as `cmp`, `slices` or `maps`.
-- `ABST-09 SHOULD` When a type publicly promises to implement an interface and the package has no assignment or call the compiler checks, declare `var _ http.Handler = (*Handler)(nil)` next to the adapter so that signature changes fail at compile time. [Uber Go Style](https://github.com/uber-go/guide/blob/master/style.md#verify-interface-compliance)
+- `ABST-01 SHOULD` Let the consumer define an interface with just the methods it calls, or use a standard one such as `io.Reader`. Implementers return concrete types and do not export an interface in advance for mocking; test doubles live in the consumer's `_test.go`.
+- `ABST-02 MUST NOT` store a request's Context in a business struct, or define a Context interface of your own. When an external contract requires the request object to carry one, confine its lifetime to that request.
+- `ABST-03 SHOULD NOT` pass business parameters or dependencies through Context values; they carry only request metadata that crosses API boundaries, such as the trace and the authenticated principal.
+- `ABST-04 MUST` When a `ctx` is in hand, pass it all the way to the blocking call and use the Context-taking variant (such as `QueryContext` or `http.NewRequestWithContext`); do not create a fresh `context.Background()` / `context.TODO()` midway down the call chain.
+- `ABST-05 MUST` Do not run work that must continue after the request ends directly on the request's `ctx`: use `context.WithoutCancel(ctx)` to keep the trace and other metadata, or derive from a long-lived owner's Context, and give the work its own timeout or cancellation.
+- `ABST-06 MUST` In a Gin handler, pass `c.Request.Context()` downstream instead of handing the `*gin.Context` over as a `context.Context`: without `ContextWithFallback` it propagates neither cancellation nor deadlines, and the object is reused once the request ends.
 
 ## 7. Concurrency and ownership (CONC)
 
-- `CONC-01 SHOULD` Make functions synchronous by default and let callers start goroutines. Document cancellation, exit, waiting and backpressure for genuinely asynchronous APIs.
-- `CONC-02 MUST` The starter owns a goroutine's exit, joining and error delivery. Transfer work that must outlive a request to an owner with a shutdown path, state where failures are received, and never treat a caller stopping its wait as task completion.
-- `CONC-03 SHOULD` Use channel capacity 0 or 1. Any larger capacity must be justified by memory bounds and backpressure.
-- `CONC-04 MUST NOT`〔lint〕 copy a lock or a value containing it after first use, including via value receivers. Use a named lock field for private state; sharing a pointer to one lock is not a copy.
-- `CONC-05 SHOULD` Define ownership when passing slices, maps or other shared objects across boundaries. Prefer read-only after construction; read-only sharing and exclusive transfer need no copy. When several parties may write, synchronize or copy deeply enough, and document ownership and synchronization in godoc.
-- `CONC-06 SHOULD` For small bounded fan-out that only needs ordered results, let each task write its own index in a preallocated slice and read after all finish. For first-error cancellation use `errgroup.WithContext`, whose context is canceled even when `Wait` succeeds. `singleflight` only coalesces in-flight requests and is not a TTL cache.
-- `CONC-07 MUST` When closing a data channel signals the end of a stream, the party that knows all sends have finished closes it exactly once. If receivers may stop early, give potentially blocked sends an exit path such as selecting on `ctx.Done()`; one-shot handoffs that need no completion broadcast may be left unclosed. [Go Pipelines](https://go.dev/blog/pipelines)
-- `CONC-08 MUST` When a goroutine started by a Gin handler needs request data, extract the values before starting it or take a read-only `c.Copy()` of the Gin context. The copy's `Request.Context()` is still canceled when the handler returns; transfer work that must continue as in `CONC-02`. [Gin example](https://github.com/gin-gonic/gin/blob/v1.11.0/docs/doc.md#goroutines-inside-a-middleware) · [net/http](https://pkg.go.dev/net/http#Request.Context)
+- `CONC-01 SHOULD` Make functions synchronous by default and let the caller decide whether to start a goroutine; for a genuinely asynchronous API, document its cancellation, exit, waiting and backpressure semantics.
+- `CONC-02 MUST` The starter owns a goroutine's exit, waiting and error hand-off; every `go` statement has an exit condition and a wait point you can point to. Hand work that must keep running after the request returns to an owner with a shutdown procedure, and never treat the caller giving up waiting as the task having ended.
+- `CONC-03 SHOULD` Use `errgroup.WithContext` and `SetLimit` when a group of tasks needs first-error cancellation or a concurrency limit. The ctx it derives is canceled as soon as `Wait` returns: give it its own name and do not shadow the outer `ctx`.
+- `CONC-04 SHOULD` Use a channel capacity of 0 or 1; a larger capacity must come with an account of its memory bound and backpressure.
+- `CONC-05 SHOULD` Make ownership explicit when a slice or map crosses a boundary: read-only sharing or an exclusive hand-off needs no copy but is stated in godoc; otherwise copy at the boundary (`slices.Clone`, `maps.Clone`) or lock.
+- `CONC-06 MUST` When closing a channel signals the end of a stream, the side that can confirm all sends have finished closes it, once; when the receiver may leave early, the send also selects on `ctx.Done()`.
+- `CONC-07 MUST` A goroutine started by a Gin handler does not use `c` directly: take out the values it needs before starting it, or use `c.Copy()` when it really has to read the context. The copy's `Request.Context()` is still canceled when the handler returns; hand work that must keep running over per `CONC-02` and derive its Context per `ABST-05`. [Gin docs](https://github.com/gin-gonic/gin/blob/v1.12.0/docs/doc.md#goroutines-inside-a-middleware)
 
-## 8. Receivers and API design (VALUE / API)
+## 8. API design (API)
 
-- `VALUE-01 MUST NOT` mix value and pointer receivers on one type. Use `*T` when mutating the receiver, for structs containing locks or large structs, and when uncertain.
-- `API-01 MUST` Constructors take required parameters and dependencies explicitly, apply all options, return an error for known invalid or conflicting values, and return an object that is ready to use. Pass call-time data to operation methods. For programmer preconditions see `ERR-08`.
-- `API-02 SHOULD` Document the default behavior of a usable zero value. When configuration is required, provide a constructor and make zero-value operations return a recognizable error.
-- `API-03 SHOULD` Prefer functional options when several defaulted constructor parameters must evolve compatibly. Name the option type and setters per `NAME-11` and `NAME-12`.
-- `API-04 MUST` Apply functional options in order: the last scalar or callback wins, collections accumulate and nil options are skipped. Options taking pointers or numbers document in godoc how nil or nonpositive values are handled.
-- `API-05 MUST NOT` expose parameters whose meaning, unit or scope is unclear at the call site, as in `Open(addr, false, true)`. Use named types, meaningful functions or a parameter struct for ambiguous arguments.
-- `API-06 MUST` Use `time.Time` for instants and `time.Duration` for intervals in Go business interfaces. Convert at serialization or existing protocol boundaries using the agreed format and units.
-- `API-07 MUST` Test field names, null values and omission behavior of public data formats at the encoding boundary. In JSON / YAML transport structs, tag every field used by the default codec and mark intentionally excluded exported fields with `-`; keep such tags on transport types only.
-- `API-08 MUST NOT` give nil and empty slices different business meanings in ordinary Go collection APIs. Model distinctions among absence, `null` and `[]` at the transport boundary when the protocol requires them.
-- `API-09 MUST NOT` start goroutines in `init` or perform initialization there that `main` or a constructor can do explicitly. Only `main` decides process exit; libraries report failures through return values.
-- `API-10 MUST NOT` use mutable package variables for request state or business configuration. Inject the data per call or per instance.
-- `API-11 MUST NOT`〔lint〕 shadow identifiers built into the project's Go version, such as `error`, `string`, `len` or `new`.
-- `API-12 SHOULD` Use an instantiable type for behavior that needs multiple independent states or configurations, and delegate package-level convenience functions to the same implementation.
-- `API-13 MUST NOT` introduce instances, configuration structs or functional options for anticipated needs alone. Make an argument optional only when the API has a usable default for it.
-- `API-14 SHOULD` Let `main` handle process exit and put business logic that needs deferred cleanup in a `run` function returning an error.
-- `API-15 SHOULD NOT` embed implementation-only types in exported structs. Delegate through named fields to avoid unintentionally publishing promoted methods.
+- `API-01 MUST NOT` mix value and pointer receivers on one type; use `*T` when a method mutates the receiver, the type holds a lock or the struct is large, and also when in doubt.
+- `API-02 MUST` A constructor takes every required parameter and dependency explicitly, returns an error for invalid or conflicting configuration, and returns an object that is ready to use; make a parameter optional only when a usable default exists.
+- `API-03 SHOULD` Use functional options only when there are already several optional parameters with defaults that must evolve compatibly, named per `NAME-07` and `NAME-08`; do not introduce instance types, configuration structs or options ahead of an anticipated need.
+- `API-04 MUST` Apply functional options in the order given: for scalars and callbacks the last one wins, collections accumulate, and nil options are skipped. An option that takes a pointer or a number documents in godoc how nil or non-positive values are handled.
+- `API-05 SHOULD NOT` let a bare parameter whose meaning, unit or scope cannot be read at the call site into a signature, as in `Open(addr, false, true)`; use a named type, options or a parameter struct instead.
+- `API-06 MUST` Use `time.Time` for instants and `time.Duration` for durations; convert to the agreed format and unit only at serialization or existing protocol boundaries.
+- `API-07 MUST` In a struct that is encoded to or decoded from JSON / YAML, give every exported field an explicit tag, and tag the intentionally excluded ones `-`.
+- `API-08 MUST NOT` put `omitempty` in the `json` tag of a struct-typed field (`time.Time` included): the standard library's `encoding/json` never omits it. Use `omitzero` (Go 1.24+) to omit zero values.
+- `API-09 MUST NOT` give nil and empty slices different business meanings; test for emptiness with `len(s) == 0`. When a protocol must distinguish absent, `null` and `[]`, model that on the transport struct.
+- `API-10 MUST NOT` start a goroutine in `init`, or do initialization there that `main` or a constructor can do explicitly (I/O, reading configuration or the environment).
+- `API-11 MUST NOT` call `os.Exit` or `log.Fatal*` outside `main`; libraries report failure through return values.
+- `API-12 SHOULD` Have `main` only call one `run` that returns an `error` and exit in one place, so that deferred cleanup runs.
+- `API-13 MUST NOT` keep request state or business configuration in mutable package-level variables; pass it per call or hold it on an instance.
+- `API-14 MUST NOT`〔lint〕 use a builtin identifier as a name, such as `len`, `new`, `min`, `max`, `clear` or `any`.
+- `API-15 SHOULD NOT` embed a type that only the implementation uses in an exported struct; delegate through a named field so that promoted methods do not accidentally become public API.
 
 ## 9. Control flow and resources (FLOW)
 
-- `FLOW-01 MUST`〔lint〕 Handle errors and skip conditions first. Use `return` or `continue` to end the function or iteration, omit `else` after a terminating branch and keep the success path flat.
-- `FLOW-02 MUST`〔lint〕 Check `ok` on single-type assertions and handle failure explicitly even for programmer errors; it is not a `forcetypeassert` exemption.
-- `FLOW-03 MUST` Release resources on every path if you own them. When `Flush` / `Close` can report write failure, check and propagate it before reporting success without masking an earlier primary error; named returns are not required.
-- `FLOW-04 MUST NOT` defer the release of per-iteration resources in a long loop. Extract one iteration into a function or close explicitly at the end of each iteration.
+- `FLOW-01 MUST`〔lint〕 Write a type assertion as `v, ok := x.(T)` and handle the failure, even for an assertion believed never to fail.
+- `FLOW-02 MUST` Check and return `Close` / `Flush` errors on a write path rather than only `defer f.Close()`; when there is already a primary error, do not overwrite it (`errors.Join` can combine them).
+- `FLOW-03 MUST NOT` use `defer` in a loop body to release per-iteration resources; extract one iteration into a function, or release explicitly at the end of the iteration.
+- `FLOW-04 MUST` Check `rows.Err()` after iterating over `*sql.Rows`: `Next` returning false may also mean the iteration failed midway.
+- `FLOW-05 MUST` `defer tx.Rollback()` right after beginning a transaction, and do every read and write inside it through `tx` only (likewise for an ORM's transaction handle); a `db` method called at that point runs outside the transaction and may deadlock.
 
 ## 10. Testing (TEST)
 
-- `TEST-01 MUST` Run table-driven cases through `t.Run(tc.name, ...)` with the case or scenario as the name, never an index or empty string. The name is the `-run` selector and whitespace is rewritten to underscores.
-- `TEST-02 MUST`〔lint〕 Call `t.Helper()` on the first line of a helper that takes `*testing.T` so failures report the caller's line.
-- `TEST-03 MUST` Release resources a helper creates for the test with `t.Cleanup` rather than returning a close function or relying on callers to `defer`. Prefer `t.TempDir()` and `t.Setenv()` for temporary directories and environment variables.
-- `TEST-04 MUST NOT`〔lint〕 call `t.Parallel()` in tests that depend on process-wide state (environment variables, working directory, global variables, fixed-path files). Parallelism is for state-isolated subtests only; `t.Setenv` or `t.Chdir` combined with `t.Parallel` panics (lint only checks parent/subtest `t.Parallel` consistency).
-- `TEST-05 MUST NOT`〔lint〕 call `t.Fatal*`, `t.FailNow` or `t.SkipNow` outside the test goroutine; use `t.Error*` inside goroutines, or send results back to the test goroutine and assert there (lint only checks calls in `go` statements and `t.Run` closures).
-- `TEST-06 MUST NOT` use `time.Sleep` to wait for asynchronous results; use channels, `WaitGroup`, `errgroup.Wait` or a synchronous interface for determinism. Inside a Go 1.25+ `testing/synctest` bubble the clock is virtual and exempt.
-- `TEST-07 SHOULD` Define test doubles in the consuming package's `_test.go` as small interfaces matching what the code under test actually depends on (echoes `ABST-02`); do not export interfaces from production packages for tests.
-- `TEST-08 MUST` Keep golden files under `testdata/` in version control and update them only through an `-update` flag. Fail when a golden file is missing instead of generating it.
-- `TEST-09 SHOULD` With testify, use `require` for preconditions (construction succeeded, no error) and `assert` for the assertions themselves, so one run reports every failure.
-- `TEST-10 SHOULD` Verify observable behavior (return values, output, side effects) through exported APIs. Do not assert private fields, internal call counts or other implementation details; refactoring should not require test changes.
-- `TEST-11 MUST` Test overlapping access, cancellation and exit paths of every concurrency guarantee and run them with `-race` on a race-capable runner (`TOOL-02`); `-race` only detects executed paths.
+- `TEST-01 MUST` Release resources created by a helper with `t.Cleanup` instead of returning a close function; use `t.TempDir()`, `t.Setenv()` and `t.Chdir()` (Go 1.24+) for temporary directories, environment variables and the working directory.
+- `TEST-02 MUST NOT` call `t.Parallel()` in a test that depends on process-wide state (environment variables, the working directory, package-level variables, fixed-path files); `t.Setenv` and `t.Chdir` panic when combined with it.
+- `TEST-03 MUST NOT`〔lint〕 call `t.Fatal*`, `t.FailNow`, `t.SkipNow` or testify's `require` outside the test goroutine; use `t.Error*` / `assert` instead, or send the result back to the test goroutine and assert there.
+- `TEST-04 MUST NOT` wait for an asynchronous result with `time.Sleep`; synchronize with a channel, `WaitGroup` or the like, and put time-dependent logic in a `synctest.Test` bubble (Go 1.25+), where the clock is virtual.
+- `TEST-05 SHOULD` With testify, use `require` for preconditions that later steps depend on and `assert` for the remaining assertions, so that one run reports every failure.
+- `TEST-06 SHOULD` Verify observable behavior (return values, output, side effects) through the exported API; do not assert on implementation details such as private fields or internal call counts.
+- `TEST-07 MUST` Paths that promise concurrency safety have tests covering overlapping access, cancellation and exit, run with `-race` per `TOOL-01`.
+- `TEST-08 MUST` Pin the field names, null values and omission behavior of public data formats with encoding and decoding tests.

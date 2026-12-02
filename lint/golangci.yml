@@ -6,14 +6,14 @@ linters:
   default: none
   enable:
     - errcheck        # ERR-01
-    - errorlint       # ERR-06 wrapping and matching
-    - forcetypeassert # FLOW-02
-    - govet           # CONC-04 copylocks，ABST-07 lostcancel，TEST-05 testinggoroutine
+    - errorlint       # wrapping and matching
+    - forcetypeassert # FLOW-01
+    - govet           # copylocks, lostcancel, TEST-03 testinggoroutine
     - ineffassign
     - revive
     - staticcheck
-    - thelper        # TEST-02
-    - tparallel      # TEST-04
+    - thelper
+    - tparallel
     - unused
   settings:
     errorlint:
@@ -22,33 +22,33 @@ linters:
       comparison: true
     revive:
       rules:
-        - name: var-naming          # NAME-01
+        - name: var-naming          # NAME-03
           arguments:
             - - ID
               - IDS
               - UID
               - UIDS
             - []
-        - name: exported            # DOC-01 NAME-04
-        - name: receiver-naming     # NAME-06
-        - name: error-naming        # NAME-09
-        - name: error-strings       # ERR-02
+        - name: exported            # DOC-01 NAME-02
+        - name: receiver-naming
+        - name: error-naming
+        - name: error-strings
         - name: error-return
         - name: errorf
-        - name: context-as-argument # ABST-03
-        - name: context-keys-type   # ABST-05
-        - name: dot-imports         # ORG-02
-        - name: blank-imports       # ORG-03
-        - name: indent-error-flow   # FLOW-01
-        - name: superfluous-else    # FLOW-01
-        - name: redefines-builtin-id # API-11
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: dot-imports
+        - name: blank-imports
+        - name: indent-error-flow
+        - name: superfluous-else
+        - name: redefines-builtin-id # API-14
   exclusions:
     generated: lax
 
 formatters:
   enable:
     - gofmt   # TOOL-01
-    - goimports # TOOL-01、ORG-01
+    - goimports # TOOL-01
   settings:
     gofmt:
       simplify: true

@@ -1,46 +1,48 @@
 ---
-description: 编写或审查 JS、TS 及 Vue 脚本时使用，涵盖类型、异步错误、模块和命名。CI 与包发布见前端工程专题。
-globs: "**/*.js, **/*.jsx, **/*.mjs, **/*.ts, **/*.tsx, **/*.vue"
+description: 编写、修改或审查 JS、TS 及 Vue 脚本时使用，涵盖工具链与 tsconfig、类型与运行时边界、异步与错误、命名和模块。Vue 组件与响应式、测试写法、CI 与包发布见对应规则。
+globs: "**/*.js, **/*.jsx, **/*.mjs, **/*.cjs, **/*.ts, **/*.tsx, **/*.mts, **/*.cts, **/*.vue, **/tsconfig.json, **/tsconfig.*.json"
 alwaysApply: false
 ---
 
 # JavaScript / TypeScript 代码规范
 
-依赖 [general.mdc](general.mdc)（[远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）；〔lint〕条目由 [eslint.config.mjs](../lint/eslint.config.mjs) 检查，其余由审查核对；处理浏览器输入、外链、跨窗口通信、凭证或文件时参照[安全章节](style-web-engineering.mdc#security)。
+依赖：[通用规则](general.mdc)（不存在则读[远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）；处理浏览器输入、外链、跨窗口通信、凭证或文件时另读[安全章节](style-web-engineering.mdc#security)（不存在则读[远程版本](https://github.com/zhuud/rule/blob/master/rules/style-web-engineering.mdc#security)）。〔lint〕条目由 [eslint.config.mjs](../lint/eslint.config.mjs)（不存在则读[远程版本](https://github.com/zhuud/rule/blob/master/lint/eslint.config.mjs)）检查。
 
-## 工具链与生成代码
+## 工具链与配置
 
-- `BASE-01 MUST` 沿用项目声明的包管理器、lockfile 和 Node 版本，提交中排除仅由本地环境引起的配置、锁文件或生成物变化。
-- `BASE-02 MUST NOT`〔lint〕 用 `@ts-ignore`、无说明的 `@ts-expect-error` 或整文件禁用 ESLint 压制错误，局部豁免注明规则和原因。
-- `BASE-03 SHOULD` 沿用项目格式，无约定时用团队 StandardJS 风格（2 空格、单引号、无分号、camelCase），不留未使用变量与隐式全局变量。
-- `BASE-04 MUST` 纳入版本控制的生成物用脚本更新，其余加入 `.gitignore` 并在开发或 CI 中生成；自动导入的声明文件纳入 tsconfig。
-- `BASE-05 SHOULD` 新 TS 项目在 `strict` 之上启用 `noUncheckedIndexedAccess`、`noImplicitOverride` 和 `noFallthroughCasesInSwitch`。
+- `BASE-01 MUST` 沿用项目声明的包管理器、lockfile 和 Node 版本，CI 用锁定安装（`npm ci`、`pnpm install --frozen-lockfile`）；仅由本地环境引起的配置、lockfile 或生成物变化不进提交。
+- `BASE-02 MUST NOT`〔lint〕用 `@ts-ignore`、`@ts-nocheck` 或不带说明的 `@ts-expect-error` 压制类型错误。
+- `BASE-03 MUST NOT` 整文件或不指明规则地禁用 ESLint；单点豁免写成 `eslint-disable-next-line <规则> -- <原因>`。
+- `BASE-04 SHOULD` 沿用项目格式，无约定时用团队 StandardJS 风格（2 空格、单引号、无分号、camelCase）。
+- `BASE-05 SHOULD` 新 TS 项目保持 `strict` 开启（TS 6 起为默认值），并启用 `noUncheckedIndexedAccess`、`noImplicitOverride`、`noFallthroughCasesInSwitch`、`verbatimModuleSyntax` 和 `erasableSyntaxOnly`。
+- `BASE-06 MUST NOT` 在 tsconfig 写 [TS 6 弃用、TS 7 已移除](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-6-0.html#breaking-changes-and-deprecations-in-typescript-60)的选项：`baseUrl`（把前缀并入 `paths`，如 `"@/*": ["./src/*"]`）、`moduleResolution: node`（改用 `bundler` 或 `nodenext`）、`target: es5`；全局类型包自 TS 6 起不再自动加载，在 `types` 中显式列出。
 
 ## 类型与运行时边界
 
-- `CODE-01 MUST` 新前端代码默认用 TypeScript，已有纯 JS 工具链或兼容契约沿用原语言；公共边界类型须可推导或显式声明。
-- `CODE-02 MUST NOT`〔lint〕 用显式 `any` 绕过类型检查，形状未知时用 `unknown`。
-- `CODE-03 MUST` 首次依赖外部数据的结构时校验实际值；类型声明、`as T` 和 `satisfies` 只作用于编译期。
-- `CODE-04 SHOULD` 接口响应、缓存、URL 参数等外部数据用 schema 库（如 zod、valibot）校验并推导类型，不手写 `as` 或与类型脱节的守卫。
-- `CODE-05 SHOULD` 互斥状态用判别联合或字面量联合；区分缺省的 `undefined` 与业务明确的空值 `null`，已有协议除外。
-- `CODE-06 MUST NOT`〔lint〕 用 `!` 掩盖空值，只有生命周期已保证存在的引用才可断言。
-- `CODE-07 MUST`〔lint〕 默认 `const`，重新赋值用 `let`，禁用 `var`。
-- `CODE-08 MUST`〔lint〕 用 `===` / `!==`，只在同时检查 null 和 undefined 时允许 `== null` / `!= null`。
+- `CODE-01 MUST` 新前端代码用 TypeScript；已有纯 JS 工具链或兼容契约的部分沿用原语言。
+- `CODE-02 MUST NOT`〔lint〕用显式 `any` 绕过类型检查，形状未知时用 `unknown`。
+- `CODE-03 MUST` 外部数据（接口响应、本地存储、URL 参数、`postMessage`）在首次依赖其结构处校验实际值，默认用 schema 库（如 zod、valibot）校验并推导类型；类型标注、`as T` 和 `satisfies` 只作用于编译期，不算校验。
+- `CODE-04 SHOULD` 对象字面量用类型标注定型，需保留字面量类型时用 `satisfies`；不用 `as T`（含 `{} as T`），它放过缺失和拼错的字段。
+- `CODE-05 MUST NOT`〔lint〕用 `!` 掩盖可能为空的值，仅生命周期已保证存在的引用可断言。
+- `CODE-06 SHOULD NOT` 给类型上已非空的值加 `?.`、`??` 或兜底默认值；运行时确实可能缺失时修正类型，并按 `CODE-03` 校验。
+- `CODE-07 SHOULD` 互斥状态用判别联合或字面量联合，不用多个布尔值或可选字段的组合表示。
+- `CODE-08 SHOULD` 按联合成员分支的 `switch` 在 `default` 中把值赋给 `never` 类型，使新增成员在编译期报错。
+- `CODE-09 SHOULD` 用 `undefined` 表示缺省，用 `null` 表示业务上明确的空值；已有协议沿用其约定。
+- `CODE-10 SHOULD NOT` 新写 `enum`、带运行时代码的 `namespace` 和构造函数参数属性：Node 直接运行 `.ts` 和 `erasableSyntaxOnly` 都[不接受](https://nodejs.org/api/typescript.html#typescript-features)这些需要转译的语法；有限取值用字面量联合或 `as const` 对象。
 
-## 运行时、异步与错误
+## 异步与错误
 
-- `CODE-09 MUST`〔lint〕 等待或返回 Promise，后台执行时处理拒绝；单写 `void` 仍会留下未处理的拒绝。
-- `CODE-10 MUST`〔lint〕 捕获值和 Promise 拒绝原因视作 `unknown`，传给界面或日志前用错误守卫收窄。
-- `CODE-11 MUST NOT`〔lint〕 使用 `eval`、`new Function`、字符串定时器或扩展原生原型。
-- `CODE-12 MUST`〔lint〕 抛出 `Error` 或其子类，保留可识别的错误类型。
-- `STATE-01 MUST NOT`〔lint〕 提交 `console.log` 等调试输出，生产诊断走项目日志或错误上报入口。
+- `CODE-11 MUST`〔lint〕等待或返回 Promise，需后台执行时就地处理拒绝；只写 `void` 仍会留下未处理的拒绝。
+- `CODE-12 MUST`〔lint〕捕获的值和 Promise 拒绝原因按 `unknown` 处理，用 `instanceof Error` 等守卫收窄后再读取属性，不用 `as Error`。
+- `CODE-13 MUST` 在 `catch` 中抛出新错误时传 `{ cause }` 保留原始错误。
+- `CODE-14 MUST NOT`〔lint〕提交 `console.log`、`debugger` 等调试输出，生产诊断走项目的日志或错误上报入口。
 
 ## 命名与模块
 
-- `CODE-13 MUST` 缩写按词拼写，如 `userId` 而非 `userID`；对外协议保留原字段名。
-- `CODE-14 SHOULD` 业务值按领域含义命名，handler 按动作命名。
-- `CODE-15 MUST`〔lint〕 纯类型依赖用 `import type` 或内联 `type`。
-- `CODE-16 MUST NOT`〔lint〕 从同一路径重复导入可合并的绑定。
-- `CODE-17 SHOULD` 按业务域组织共同变更的代码，实际跨域复用时再提取；TS 模块默认具名导出，`index.ts` 只汇总公开接口。
-- `CODE-18 MUST` 消除运行时循环依赖，仅共享类型时用类型导入。
-- `CODE-19 SHOULD` 业务注释用中文解释不变量、兼容条件或取舍，保留 API 和协议原名；普通 TODO 写明 owner、触发条件和计划。
+- `CODE-15 MUST` 缩写按词拼写，如 `userId` 而非 `userID`；对外协议保留原字段名。
+- `CODE-16 MUST`〔lint〕类型导入带 `type`：整条都是类型时写 `import type`（内联写法在 `verbatimModuleSyntax` 下会留下副作用导入），与值同路径时合并为一条并内联 `type`。
+- `CODE-17 SHOULD` TS 模块用具名导出，框架或工具约定默认导出的文件除外。
+- `CODE-18 SHOULD` `index.ts` 只再导出包或业务域的公开接口，不放实现；同一域内的文件直接从源文件导入，不经 `index.ts`。
+- `CODE-19 SHOULD` 按业务域组织会一起变更的代码，出现第二个业务域的实际使用方后再提取到共享目录。
+- `CODE-20 MUST NOT` 引入运行时循环依赖；模块间只共享类型时用 `import type`。
+- `CODE-21 SHOULD` 业务注释用中文解释不变量、兼容条件或取舍，保留 API 和协议原名；普通 TODO 写明 owner、触发条件和计划。

@@ -1,29 +1,34 @@
 ---
-description: Use for designing or reviewing HTTP and gRPC interfaces and proto definitions: field numbering and compatibility, error and status mapping, pagination, idempotency keys, deadlines and versioning. Language-specific implementation follows the language rules; table schemas follow the MySQL rules.
+description: Use for designing or reviewing HTTP and gRPC interfaces and proto definitions: field and enum compatibility, error and status mapping, retries and idempotency, deadlines, pagination and versioning. Language-specific implementation follows the language rules; table schemas follow the MySQL rules.
 globs: "**/*.proto"
 alwaysApply: false
 ---
 
 # HTTP, gRPC and proto interface design
 
-Apply [general.mdc](general.mdc) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)); after changing proto files, run the generation command in its section 3.
+Depends on: [general rules](general.mdc) (if missing, read the [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)). After changing a proto, regenerate code as its "Implementation and design boundaries" section requires.
 
 ## 1. Proto definitions and compatibility
 
-- `PROTO-01 MUST` Only add fields; do not change the number, type, label (`optional` / `repeated`) or name of an existing field.
-- `PROTO-02 MUST` Never reuse the number of a `reserved` or deleted field. When deleting a field, first mark it `[deprecated = true]`, then `reserved` its number and name once the retention period ends.
-- `PROTO-03 MUST` Mark breaking changes (deleting fields, changing types or semantics, changing enum values) as `BREAKING` in the proto comments and the delivery, confirm under general.mdc section 2, and keep old fields for one release cycle.
+- `PROTO-01 MUST` Never change a released field's number, type or name, add or remove `optional` / `repeated`, or move it into or out of a `oneof`; changes that keep the binary encoding compatible (a rename, adding or removing `optional`, moving into a new `oneof`) still break ProtoJSON or generated code. To change a field, add a new one and deprecate the old one under `PROTO-02`.
+- `PROTO-02 MUST` To delete a field or enum value, first mark it `[deprecated = true]` and keep it for one release cycle; after deleting it, add its number and name to `reserved`. Never reuse a number.
+- `PROTO-03 MUST` Confirm a breaking change (anything listed in `PROTO-01`, deleting a field or enum value, changing meaning, units or default behavior, or tightening validation) under "Requirements and clarification" in the general rules first, and mark it `BREAKING` in the proto comment.
 - `PROTO-04 SHOULD` Give each method dedicated `XxxRequest` / `XxxResponse` messages instead of `google.protobuf.Empty` so fields can be added later.
-- `PROTO-05 SHOULD` Express "not provided" in partial updates with a `FieldMask` (AIP-134) or proto3 `optional`, not with zero values.
+- `PROTO-05 SHOULD` Where "not provided" must differ from the zero value, as in partial updates, use a `FieldMask` (AIP-134) or proto3 `optional` on scalar fields; never infer it from a zero value.
+- `PROTO-06 SHOULD` Before adding a value to an enum used in responses, check that callers have a default for unrecognized values (ProtoJSON parsers reject unknown enum names by default). Document enums that are expected to grow so callers treat them as open sets.
+- `PROTO-07 SHOULD` Use `google.protobuf.Timestamp` for points in time and `google.protobuf.Duration` for durations instead of integers or strings with ad hoc units, precision and time zones; keep an existing project-wide representation.
 
 ## 2. HTTP and gRPC protocol semantics
 
 - `HTTP-01 MUST` Convert HTTP status codes and gRPC `status.Code` only at the boundary (Gin middleware, gRPC interceptors) through one shared mapping table; business code returns errors carrying a business code and never writes HTTP statuses or `status.Error` directly.
-- `HTTP-02 SHOULD` Reuse the project's existing mapping; with none, follow AIP-193 (as grpc-gateway does): `InvalidArgument`, `FailedPrecondition` and `OutOfRange`→400, `AlreadyExists` and `Aborted`→409 (use 412 for a version conflict when the request carries `If-Match`), `Unauthenticated`→401, `PermissionDenied`→403, `NotFound`→404, `ResourceExhausted`→429, `Canceled`→499, `Unimplemented`→501, `Unavailable`→503, `DeadlineExceeded`→504, everything else→500; the binding layer returns 400 for unparsable requests or missing required fields.
-- `HTTP-03 MUST` Use one error envelope: business code, message and `request_id`; HTTP puts it in the JSON body, gRPC in `status.Details` (`errdetails`). Reuse the project's existing envelope; with none, use `{ code, message, request_id }`.
-- `HTTP-04 MUST` Paginate list endpoints with either a cursor (`page_size` + `page_token` / `next_page_token`, AIP-158) or page numbers (`page` + `page_size` / `total`), state the choice in the endpoint comment and never mix both in one endpoint.
-- `HTTP-05 MUST` Carry an idempotency key on non-idempotent writes that may be retried (POST, gRPC `Create` and custom methods): gRPC puts `idempotency_key` in the request message, HTTP uses the `Idempotency-Key` header; reuse the project's existing names and default to these when there are none. For a repeated key the server returns the first result and produces no further side effects.
-- `HTTP-06 MUST` Set the deadline at the entry point (HTTP middleware, gRPC framework) and pass it through `context.Context` to every downstream call; downstream code never restarts it (no `context.Background()` or `context.WithoutCancel` to drop the deadline) and derives shorter limits from the entry context. Comment any async task that deliberately outlives the request.
-- `HTTP-07 MUST` Put the interface version in the URL prefix (`/v1/`) or the proto package name (`foo.v1`) and use one form per service; never embed version numbers in method or field names.
-- `HTTP-08 MUST` Keep GET and HEAD free of state changes; PUT replaces the whole resource idempotently, PATCH updates part of it, and other actions (login, import, custom operations) use POST.
-- `HTTP-09 SHOULD` Build resource paths as a collection and identifier hierarchy (`/v1/users/{user_id}/orders/{order_id}`) with path parameter names matching proto field names; name gRPC methods verb + resource (`GetOrder`, `ListOrders`, `CreateOrder`).
+- `HTTP-02 SHOULD` Reuse the project's existing mapping; with none, follow [`google/rpc/code.proto`](https://github.com/googleapis/googleapis/blob/master/google/rpc/code.proto) (as grpc-gateway does): `InvalidArgument`, `FailedPrecondition`, `OutOfRange`→400; `Unauthenticated`→401; `PermissionDenied`→403; `NotFound`→404; `AlreadyExists`, `Aborted`→409 (412 per RFC 9110 for a version conflict on a request carrying `If-Match`); `ResourceExhausted`→429; `Canceled`→499; `Unimplemented`→501; `Unavailable`→503; `DeadlineExceeded`→504; everything else→500.
+- `HTTP-03 MUST` Use one error envelope carrying a business code, a message and `request_id`: HTTP puts it in the JSON body, gRPC in the `details` of `google.rpc.Status` (`ErrorInfo` for the business code, `RequestInfo` for `request_id`). Reuse the project's existing envelope; with none, use `{ code, message, request_id }`.
+- `HTTP-04 MUST` Keep stack traces, SQL, internal addresses and raw downstream errors out of error messages returned to callers; put the details only in the logs, correlated by `request_id`.
+- `HTTP-05 SHOULD` Treat `Unavailable` (HTTP 503) as the only signal to retry a call unchanged: servers return it only for transient faults, and clients auto-retry only on it, with backoff. Return `Aborted` for concurrency conflicts (the caller restarts its read-modify-write sequence) and `FailedPrecondition` when the state does not allow the operation; never auto-retry `DeadlineExceeded`, `Internal` or `Unknown`.
+- `HTTP-06 MUST` Carry an idempotency key on non-idempotent writes that may be retried (POST, gRPC `Create` and custom methods), and never retry one without a key: gRPC puts `idempotency_key` in the request message, HTTP uses the `Idempotency-Key` header; reuse the project's existing names and default to these when there are none. For a repeated key the server returns the first result and produces no further side effects.
+- `HTTP-07 MUST` Set a deadline for every request at the entry point (HTTP middleware, gRPC framework) and pass it to every downstream call; downstream calls use the remaining time or less and never restart the clock. Note in a code comment any async task that outlives the request.
+- `HTTP-08 MUST` GET and HEAD never change state; PUT replaces the whole resource and DELETE removes it, both idempotently; PATCH updates part of it; creation and other actions (login, import, custom operations) use POST.
+- `HTTP-09 MUST` Paginate list endpoints from their first version (adding pagination later is a breaking change) with either a cursor (`page_size` + `page_token` / `next_page_token`, AIP-158) or page numbers (`page` + `page_size` / `total`); state the choice in the endpoint comment and never mix both in one endpoint.
+- `HTTP-10 MUST` Give `page_size` on list endpoints a server-side default and maximum and state both in the endpoint comment: use the default when it is absent or 0, and cap it at the maximum when it is exceeded (AIP-158).
+- `HTTP-11 SHOULD` Send integers that may exceed 2^53 (such as snowflake IDs) as JSON strings, matching ProtoJSON's encoding of 64-bit integers.
+- `HTTP-12 MUST` Put the interface version in the URL prefix (`/v1/`) or the proto package name (`foo.v1`) and use one form per service; never embed version numbers in method or field names.

@@ -1,19 +1,26 @@
 ---
-description: Use for MySQL table or index design, migrations of existing data, and team MCP selection for database queries. DAO and ORM code follows the language rules.
+description: Use for designing or reviewing MySQL tables and indexes, schema changes and data backfills on existing tables, and team MCP selection for database queries. DAO and ORM code follows the language rules.
 globs: "**/*.sql, **/migrations/**"
 alwaysApply: false
 ---
 
 # MySQL schema conventions
 
-Confirm breaking changes under [general.mdc](general.mdc) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)).
+Depends on: [general rules](general.mdc) (if missing, read the [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)).
 
-## 1. New tables and indexes
+## 1. Tables, indexes and changes to existing tables
 
-- `MYSQL-01 MUST` For new team tables, use `tb_` + snake_case, `uniq_xxx` for unique indexes and `idx_xxx` for ordinary indexes. Put each column on its own line and quote identifiers with backticks. Use InnoDB, format table and column comments as `Chinese description | YYYY-MM-DD` and document every value of an enum column. Do not rename existing objects merely to impose these conventions.
-- `MYSQL-02 SHOULD` Use `DEFAULT CURRENT_TIMESTAMP` for `created_at` and `DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP` for `updated_at`.
-- `MYSQL-03 MUST` Explicitly declare every column in a new table as `NOT NULL`. Use `DEFAULT` when a default value is needed. Omit `DEFAULT CHARSET` and `COLLATE`.
-- `MYSQL-04 SHOULD` Design indexes for actual filters, joins and ordering. Verify the access path with representative data and `EXPLAIN`. For a composite index, first check whether the query matches its leftmost prefix. Do not add a separate index for a column merely because it appears in a predicate.
+- `MYSQL-01 MUST` Name new team tables `tb_` + snake_case, unique indexes `uniq_xxx` and ordinary indexes `idx_xxx`. Do not rename existing objects merely to fit these names.
+- `MYSQL-02 MUST` In `CREATE TABLE`, put each column on its own line and quote identifiers with backticks; use InnoDB and omit `DEFAULT CHARSET` and `COLLATE`.
+- `MYSQL-03 MUST` Declare every column of a new table `NOT NULL` explicitly; use `DEFAULT` where a default value is needed.
+- `MYSQL-04 MUST` Write table and column comments as `Chinese description | YYYY-MM-DD`; for an enum-like column, spell out every value in the comment.
+- `MYSQL-05 SHOULD` Follow the primary-key convention of existing tables in the same database; when there is none, use `id` `BIGINT UNSIGNED AUTO_INCREMENT` as the primary key of a new table and express business uniqueness with a separate `uniq_` index. Do not use a random UUID or a long string as the primary key.
+- `MYSQL-06 SHOULD` For `created_at` and `updated_at`, follow the type that existing tables in the same database use; when there is no precedent, use `DATETIME` (`TIMESTAMP` ends at 2038-01-19). Declare them with `DEFAULT CURRENT_TIMESTAMP` and `DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP` respectively. With fractional seconds, give the type and every `CURRENT_TIMESTAMP` the same precision, e.g. `DATETIME(3)` with `CURRENT_TIMESTAMP(3)`.
+- `MYSQL-07 SHOULD` In a soft-deleted table, include the deletion marker column in every unique index; the marker holds a fixed value while the row is live and a value distinct per row once deleted (e.g. the row's `id`). A 0/1 flag makes the second deletion of the same business key collide.
+- `MYSQL-08 SHOULD` Design indexes for the actual filters, joins and ordering, and verify the access path with `EXPLAIN` on representative data. First check whether the leftmost prefix of an existing composite index already covers the query; do not add a single-column index merely because the column appears in a predicate.
+- `MYSQL-09 SHOULD` For an `ALTER TABLE` on an existing table that is not run through an online schema-change tool, write `ALGORITHM=INSTANT` explicitly (8.0.12+; adding a column at any position and dropping a column need 8.0.29), or `ALGORITHM=INPLACE, LOCK=NONE` where that is unsupported, so the statement cannot silently fall back to `COPY`. If it still fails, the change copies the table or blocks writes: use an online schema-change tool or split it under `MYSQL-10`.
+- `MYSQL-10 SHOULD` Ship incompatible changes (a rename, a type change, a tightened constraint, a column or table drop) as expand → migrate → contract over several releases: first only add the new structure, then make the code work with both and backfill, and drop the old structure or tighten the constraint only after every old version is retired. Confirmation before the drop follows "Requirements and clarification" in the general rules; mixed-version checks follow `RISK-01`.
+- `MYSQL-11 SHOULD` Backfill, bulk-update or bulk-delete existing rows in primary-key ranges, committing each batch, with an adjustable batch size and interval and the ability to resume after an interruption. Do not change the whole table in one statement.
 
 ## 2. MCP routing for team database queries
 

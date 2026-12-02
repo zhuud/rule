@@ -1,19 +1,26 @@
 ---
-description: 设计或审查 MySQL 表、索引、存量迁移，以及为团队查库选择 MCP。DAO 与 ORM 代码写法见对应语言规则。
+description: 设计或审查 MySQL 表与索引、存量表的结构变更和数据回填，以及为团队查库选择 MCP。DAO 与 ORM 代码写法见对应语言规则。
 globs: "**/*.sql, **/migrations/**"
 alwaysApply: false
 ---
 
 # MySQL 表结构规范
 
-破坏性变更按通用规则 [general.mdc](general.mdc)（[远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）确认。
+依赖：[通用规则](general.mdc)（不存在则读[远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）。
 
-## 1. 新表与索引
+## 1. 表、索引与存量变更
 
-- `MYSQL-01 MUST` 团队新表用 `tb_` + snake_case，唯一索引 `uniq_xxx`、普通索引 `idx_xxx`；列一行一列、标识符加反引号。使用 InnoDB，表和列注释用 `中文说明 | YYYY-MM-DD`；枚举列写清每个取值。不要仅为套用命名重命名已有对象。
-- `MYSQL-02 SHOULD` `created_at` 用 `DEFAULT CURRENT_TIMESTAMP`；`updated_at` 用 `DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`。
-- `MYSQL-03 MUST` 新表的每一列都显式声明为 `NOT NULL`，需要默认值时使用 `DEFAULT`。不指定 `DEFAULT CHARSET` 或 `COLLATE`。
-- `MYSQL-04 SHOULD` 按实际查询的过滤、连接和排序设计索引，用代表性数据及 `EXPLAIN` 核对访问路径。联合索引先看最左前缀是否匹配，不因列出现在条件中就为它单独建索引。
+- `MYSQL-01 MUST` 团队新表命名用 `tb_` + snake_case，唯一索引用 `uniq_xxx`、普通索引用 `idx_xxx`；不为套用命名而重命名已有对象。
+- `MYSQL-02 MUST` 建表语句一行一列、标识符加反引号，使用 InnoDB，不指定 `DEFAULT CHARSET` 或 `COLLATE`。
+- `MYSQL-03 MUST` 新表每一列显式声明 `NOT NULL`，需要默认值时用 `DEFAULT`。
+- `MYSQL-04 MUST` 表和列的注释写成 `中文说明 | YYYY-MM-DD`，枚举型列在注释中写清每个取值。
+- `MYSQL-05 SHOULD` 新表主键沿用同库已有表的约定；没有约定时用 `id` `BIGINT UNSIGNED AUTO_INCREMENT`，业务唯一性另建 `uniq_` 索引。不用随机 UUID 或长字符串作主键。
+- `MYSQL-06 SHOULD` `created_at`、`updated_at` 的类型沿用同库已有表，没有先例时用 `DATETIME`（`TIMESTAMP` 止于 2038-01-19）；分别声明 `DEFAULT CURRENT_TIMESTAMP` 和 `DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`，带小数秒时类型与各处 `CURRENT_TIMESTAMP` 写同一精度，如 `DATETIME(3)` 配 `CURRENT_TIMESTAMP(3)`。
+- `MYSQL-07 SHOULD` 软删除表的唯一索引包含删除标记列，该列未删除时取固定值、删除后取每行不同的值（如本行 `id`）；只有 0/1 的标记会让同一业务键第二次删除时冲突。
+- `MYSQL-08 SHOULD` 按实际查询的过滤、连接和排序设计索引，用代表性数据的 `EXPLAIN` 核对访问路径；先看已有联合索引的最左前缀能否覆盖，不因某列出现在条件中就单独建索引。
+- `MYSQL-09 SHOULD` 不经在线变更工具执行的存量表 `ALTER TABLE` 显式写 `ALGORITHM=INSTANT`（8.0.12 起，任意位置加列和删列需 8.0.29），不支持时写 `ALGORITHM=INPLACE, LOCK=NONE`，避免省略后静默退化为 `COPY`；仍报错即该变更要拷表或阻塞写入，改用在线变更工具或按 `MYSQL-10` 拆步。
+- `MYSQL-10 SHOULD` 改名、改类型、收紧约束、删列删表等不兼容变更按扩展 → 迁移 → 收缩分多次发布：先只加新结构，再让代码兼容新旧并回填，旧版本全部下线后才删旧结构或收紧约束。删除前的确认见通用规则「需求与澄清」，新旧版本并存的检查见 `RISK-01`。
+- `MYSQL-11 SHOULD` 回填或批量改、删存量数据时按主键范围分批、逐批提交，批量大小与间隔可调，中断后可续跑；不用一条语句改全表。
 
 ## 2. 团队查库：MCP 路由
 

@@ -1,19 +1,24 @@
 ---
-description: 编写或审查 JS、TS 与 Vue 测试时使用，覆盖行为断言、异步与副作用、视觉回归。CI 门禁见前端工程专题。
-globs: "**/*.spec.ts, **/*.test.ts, **/*.spec.tsx, **/*.test.tsx, **/*.spec.js, **/*.test.js, **/*.spec.jsx, **/*.test.jsx, **/__tests__/**, **/e2e/**"
+description: 编写、修改或审查 JS、TS 与 Vue 的单元、组件和浏览器测试时使用，涵盖按契约断言、真实浏览器与视觉回归、等待、隔离、mock 和假时钟。CI 门禁见前端工程专题。
+globs: "**/*.spec.ts, **/*.test.ts, **/*.spec.tsx, **/*.test.tsx, **/*.spec.js, **/*.test.js, **/*.spec.jsx, **/*.test.jsx, **/*.spec.mts, **/*.test.mts, **/*.spec.cts, **/*.test.cts, **/*.spec.mjs, **/*.test.mjs, **/*.spec.cjs, **/*.test.cjs, **/__tests__/**, **/e2e/**, **/vitest.config.*, **/playwright.config.*"
 alwaysApply: false
 ---
 
 # 前端测试规范
 
-依赖 [JS/TS 规则](style-js-ts.mdc)（[远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-ts.mdc)），Vue 组件另见 [Vue 规则](style-vue.mdc)（[远程版本](https://github.com/zhuud/rule/blob/master/rules/style-vue.mdc)）。
+依赖：[通用规则](general.mdc)（不存在则读[远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）、[JS/TS 规则](style-js-ts.mdc)（不存在则读[远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-ts.mdc)）；测试 Vue 组件时另读 [Vue 规则](style-vue.mdc)（不存在则读[远程版本](https://github.com/zhuud/rule/blob/master/rules/style-vue.mdc)）。
 
-## 行为与隔离
+## 断言与等待
 
-- `QA-01 SHOULD` 按公开契约断言：函数测返回值与错误，store action 测实际状态转移，组件用 props、slots 或用户操作驱动并断言 DOM 或发出的事件；交互元素优先按角色和可访问名称定位。
-- `QA-02 SHOULD` 沿用项目测试栈；实际布局、焦点移动、拖拽或 hydration 影响结果时用真实浏览器覆盖，视觉回归按受影响的主题、视口和状态选取场景。
-- `QA-03 MUST` 等待断言所需的状态：Vue DOM 更新用 `await trigger()`、`await setValue()` 或 `nextTick()`，外部请求先让 mock 成功或失败再等回调及渲染（如 `flushPromises()`）；浏览器用自动重试的断言，禁止用固定延时猜测完成。
-- `QA-04 SHOULD` 对有副作用的 composable，卸载后再次触发事件、推进计时器或完成旧请求，断言资源已释放或状态未被改写。
-- `QA-05 SHOULD` 在既有 service 或网络边界模拟外部响应，每个用例隔离 store、mock 和时钟，支持单独运行及乱序执行。
-- `QA-06 MUST` fake timers 只用于依赖时间推进的用例，并在 `afterEach` 恢复真实计时器；`flushPromises()` 等基于计时器的等待会被冻结，改用 `advanceTimersByTimeAsync` 推进（[Vitest](https://vitest.dev/api/vi.html#vi-usefaketimers)）。
-- `QA-07 MUST` `vi.mock` 等被提升的 mock 工厂只引用 `vi.hoisted()` 声明的变量（[原因](https://vitest.dev/api/vi.html#vi-hoisted)），不引用模块顶层变量。
+- `QA-01 SHOULD` 按公开契约断言：函数测返回值与错误，store action 测状态变化，组件用 props、slots 或用户操作驱动并断言渲染结果和发出的事件，交互元素按角色和可访问名称定位（测试库不支持时用 `data-testid` 等测试专用属性）；不读 `wrapper.vm` 的内部状态，不按样式类名或 DOM 层级定位。
+- `QA-02 SHOULD` 结果取决于真实布局、焦点移动、拖拽或 hydration 时用真实浏览器覆盖：jsdom、happy-dom 不做布局，尺寸和位置读数为 0；视觉回归按受影响的主题、视口和状态选取场景。
+- `QA-03 MUST` 等待断言所需的状态，不用固定延时：Vue DOM 更新 `await` `trigger()`、`setValue()` 或 `nextTick()`；mock 的请求先成功或失败，再 `await flushPromises()` 等回调和渲染；Promise 断言写成 `await expect(p).resolves/rejects`；浏览器测试用自动重试的断言（`await expect(locator).toBeVisible()`），不写 `expect(await locator.isVisible())`。
+- `QA-04 SHOULD` 有副作用的 composable 要测清理：卸载后再触发事件、推进计时器或让旧请求返回，断言资源已释放、状态未被改写。
+
+## 隔离与 mock
+
+- `QA-05 SHOULD` 只在既有 service 层或网络边界模拟外部响应，不 mock 被测单元内部的模块和函数。
+- `QA-06 SHOULD` 每个用例从干净状态开始，可单独运行和乱序执行：store 单测在 `beforeEach` 中 `setActivePinia(createPinia())`；组件测试每次挂载传入新的 `createTestingPinia()`，它默认把 action 换成不执行的 spy，需要真实执行时传 `stubActions: false`；用 `attachTo` 挂到文档的组件在用例后 `unmount()`。
+- `QA-07 SHOULD` 用例间按 mock 的种类还原，沿用项目已有的配置项或 `afterEach`：`vi.spyOn` 用 `restoreMocks`（[`vi.restoreAllMocks()`](https://vitest.dev/api/vi.html#vi-restoreallmocks) 只还原 spy，不复位 `vi.fn()`），`vi.fn()` 的实现用 `mockReset`，`vi.stubGlobal` 和 `vi.stubEnv` 用 `unstubGlobals`、`unstubEnvs`。
+- `QA-08 MUST` fake timers 只用于依赖时间推进的用例，并在 `afterEach` 调用 `vi.useRealTimers()`；[启用后](https://vitest.dev/api/vi.html#vi-usefaketimers) `flushPromises()` 等基于计时器的等待会被冻结，改用 `vi.advanceTimersByTimeAsync()` 推进。
+- `QA-09 MUST` `vi.mock` 写在模块顶层，工厂只引用 [`vi.hoisted()`](https://vitest.dev/api/vi.html#vi-hoisted) 声明的变量，不引用其他顶层变量或静态导入。

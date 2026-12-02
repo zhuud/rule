@@ -20,39 +20,39 @@ export default tseslint.config(
     },
     rules: {
       '@typescript-eslint/no-explicit-any': 'error', // CODE-02
-      '@typescript-eslint/no-non-null-assertion': 'warn', // CODE-06
-      '@typescript-eslint/no-floating-promises': 'error', // CODE-09
-      '@typescript-eslint/use-unknown-in-catch-callback-variable': 'error', // CODE-10
-      '@typescript-eslint/only-throw-error': 'error', // CODE-12
-      '@typescript-eslint/consistent-type-imports': ['error', { fixStyle: 'inline-type-imports' }], // CODE-15
+      '@typescript-eslint/no-non-null-assertion': 'warn', // CODE-05
+      '@typescript-eslint/no-floating-promises': 'error', // CODE-11
+      '@typescript-eslint/use-unknown-in-catch-callback-variable': 'error', // CODE-12
+      '@typescript-eslint/only-throw-error': 'error',
+      '@typescript-eslint/consistent-type-imports': ['error', { fixStyle: 'inline-type-imports' }], // CODE-16
       '@typescript-eslint/ban-ts-comment': ['error', { 'ts-expect-error': 'allow-with-description' }], // BASE-02
     },
   },
   {
     linterOptions: { reportUnusedDisableDirectives: 'error' }, // BASE-02
     rules: {
-      'no-var': 'error', // CODE-07
-      'prefer-const': 'error', // CODE-07
-      eqeqeq: ['error', 'always', { null: 'ignore' }], // CODE-08
-      'no-eval': 'error', // CODE-11
-      'no-implied-eval': 'error', // CODE-11
-      'no-new-func': 'error', // CODE-11
-      'no-extend-native': 'error', // CODE-11
-      'no-duplicate-imports': 'error', // CODE-16
-      'no-console': ['error', { allow: ['warn', 'error'] }], // STATE-01
+      'no-var': 'error',
+      'prefer-const': 'error',
+      eqeqeq: ['error', 'always', { null: 'ignore' }],
+      'no-eval': 'error',
+      'no-implied-eval': 'error',
+      'no-new-func': 'error',
+      'no-extend-native': 'error',
+      'no-duplicate-imports': 'error',
+      'no-console': ['error', { allow: ['warn', 'error'] }], // CODE-14
       'vue/block-lang': ['error', { script: { lang: 'ts' } }], // VUE-01
       'vue/component-api-style': ['error', ['script-setup', 'composition']], // VUE-01
       'vue/block-order': ['error', { order: ['script', 'template', 'style'] }], // VUE-02
-      'vue/no-import-compiler-macros': 'error', // VUE-04
-      'vue/no-mutating-props': 'error', // VUE-05
-      'vue/require-valid-default-prop': 'error', // VUE-06
-      'vue/require-explicit-emits': 'error', // VUE-07
+      'vue/no-import-compiler-macros': 'error',
+      'vue/no-mutating-props': 'error', // VUE-04
+      'vue/require-valid-default-prop': 'error', // VUE-05
+      'vue/require-explicit-emits': 'error', // VUE-06
       'vue/no-setup-props-reactivity-loss': 'error', // VUE-13
-      'vue/no-side-effects-in-computed-properties': 'error', // VUE-15
-      'vue/no-async-in-computed-properties': 'error', // VUE-15
-      'vue/require-v-for-key': 'error', // VUE-18
-      'vue/no-use-v-if-with-v-for': 'error', // VUE-19
-      'vue/multi-word-component-names': 'error', // CODE-20
+      'vue/no-side-effects-in-computed-properties': 'error', // VUE-17
+      'vue/no-async-in-computed-properties': 'error', // VUE-17
+      'vue/require-v-for-key': 'error', // VUE-19
+      'vue/no-use-v-if-with-v-for': 'error',
+      'vue/multi-word-component-names': 'error',
       'vue/no-v-html': 'warn', // SAFE-01
       'vue/no-template-target-blank': 'error', // SAFE-03
     },

@@ -1,46 +1,48 @@
 ---
-description: Use when writing or reviewing JS, TS or Vue scripts. Covers types, asynchronous errors, modules and naming. See the web engineering rules for CI and package releases.
-globs: "**/*.js, **/*.jsx, **/*.mjs, **/*.ts, **/*.tsx, **/*.vue"
+description: Use when writing, changing or reviewing JS, TS or Vue scripts. Covers the toolchain and tsconfig, types and runtime boundaries, asynchronous work and errors, naming and modules. Vue components and reactivity, test writing, CI and package releases have their own rules.
+globs: "**/*.js, **/*.jsx, **/*.mjs, **/*.cjs, **/*.ts, **/*.tsx, **/*.mts, **/*.cts, **/*.vue, **/tsconfig.json, **/tsconfig.*.json"
 alwaysApply: false
 ---
 
-# JavaScript and TypeScript
+# JavaScript / TypeScript coding conventions
 
-Apply [general.mdc](general.mdc) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)). 〔lint〕 entries are checked by [eslint.config.mjs](../../lint/eslint.config.mjs); verify the remaining conventions in review. For browser input, external links, cross-window communication, credentials or file handling, apply the [web security rules](style-web-engineering.mdc#security).
+Depends on: [general rules](general.mdc) (if missing, read the [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)). When handling browser input, external links, cross-window messaging, credentials or files, also read the [security chapter](style-web-engineering.mdc#security) (if missing, read the [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-web-engineering.mdc#security)). 〔lint〕 entries are checked by [eslint.config.mjs](../../lint/eslint.config.mjs) (if missing, read the [remote copy](https://github.com/zhuud/rule/blob/master/lint/eslint.config.mjs)).
 
-## Toolchain and generated code
+## Toolchain and configuration
 
-- `BASE-01 MUST` Use the package manager, lockfile and Node version the project declares. Exclude configuration, lockfile or generated-file changes caused solely by the local environment from commits.
-- `BASE-02 MUST NOT`〔lint〕 suppress errors with `@ts-ignore`, an unexplained `@ts-expect-error` or a file-wide ESLint disable. Name the rule and reason for a local exception.
-- `BASE-03 SHOULD` Follow project formatting. Without a convention, use the team's StandardJS style (two spaces, single quotes, no semicolons, camelCase) and leave no unused variables or implicit globals.
-- `BASE-04 MUST` Regenerate tracked artifacts with their scripts. Ignore the rest in `.gitignore` and generate them in development or CI. Include auto-import declaration files in tsconfig.
-- `BASE-05 SHOULD` Enable `noUncheckedIndexedAccess`, `noImplicitOverride` and `noFallthroughCasesInSwitch` on top of `strict` in new TS projects.
+- `BASE-01 MUST` Use the package manager, lockfile and Node version the project declares, and install from the lockfile in CI (`npm ci`, `pnpm install --frozen-lockfile`). Keep configuration, lockfile or generated-file changes caused solely by the local environment out of commits.
+- `BASE-02 MUST NOT`〔lint〕 suppress type errors with `@ts-ignore`, `@ts-nocheck` or an `@ts-expect-error` that has no description.
+- `BASE-03 MUST NOT` disable ESLint for a whole file or without naming the rule. Write a single-line exemption as `eslint-disable-next-line <rule> -- <reason>`.
+- `BASE-04 SHOULD` Follow the project's formatting. Without a convention, use the team's StandardJS style (two spaces, single quotes, no semicolons, camelCase).
+- `BASE-05 SHOULD` In a new TS project, keep `strict` on (the default since TS 6) and enable `noUncheckedIndexedAccess`, `noImplicitOverride`, `noFallthroughCasesInSwitch`, `verbatimModuleSyntax` and `erasableSyntaxOnly`.
+- `BASE-06 MUST NOT` write tsconfig options that were [deprecated in TS 6 and removed in TS 7](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-6-0.html#breaking-changes-and-deprecations-in-typescript-60): `baseUrl` (fold the prefix into `paths`, as in `"@/*": ["./src/*"]`), `moduleResolution: node` (use `bundler` or `nodenext`) and `target: es5`. Since TS 6, global type packages are no longer loaded automatically, so list them in `types`.
 
 ## Types and runtime boundaries
 
-- `CODE-01 MUST` Use TypeScript for new frontend code. Keep the existing language where a JS-only toolchain or compatibility contract requires it. Public boundary types must be inferable or explicitly declared.
-- `CODE-02 MUST NOT`〔lint〕 bypass type checks with explicit `any`. Use `unknown` for data of unknown shape.
-- `CODE-03 MUST` Validate actual values when code first relies on the structure of external data. Type declarations, `as T` and `satisfies` operate only at compile time.
-- `CODE-04 SHOULD` Validate and infer types for external data such as API responses, caches and URL parameters with a schema library (zod, valibot). Do not hand-write `as` casts or guards that drift from the types.
-- `CODE-05 SHOULD` Use discriminated or literal unions for mutually exclusive states. Distinguish an omitted `undefined` from an explicit business-level `null`, except under an existing contract.
-- `CODE-06 MUST NOT`〔lint〕 use `!` to mask a nullable value. Limit non-null assertions to references guaranteed to exist at that lifecycle point.
-- `CODE-07 MUST`〔lint〕 Default to `const`, use `let` for reassignment and never use `var`.
-- `CODE-08 MUST`〔lint〕 Use `===` / `!==`. Allow `== null` / `!= null` only to check null and undefined together.
+- `CODE-01 MUST` Write new frontend code in TypeScript. Keep the existing language where a JS-only toolchain or a compatibility contract requires it.
+- `CODE-02 MUST NOT`〔lint〕 bypass type checks with explicit `any`. Use `unknown` for values of unknown shape.
+- `CODE-03 MUST` Validate external data (API responses, local storage, URL parameters, `postMessage`) at the first point that relies on its structure, by default with a schema library such as zod or valibot that also infers the type. Type annotations, `as T` and `satisfies` exist only at compile time and validate nothing.
+- `CODE-04 SHOULD` Type an object literal with an annotation, or with `satisfies` when its literal types must survive. Avoid `as T`, including `{} as T`, because it accepts missing and misspelled fields.
+- `CODE-05 MUST NOT`〔lint〕 mask a possibly empty value with `!`. Assert only references that the lifecycle guarantees to exist.
+- `CODE-06 SHOULD NOT` add `?.`, `??` or a fallback default to a value whose type is already non-nullable. If it can be missing at runtime, fix the type and validate as `CODE-03` requires.
+- `CODE-07 SHOULD` Model mutually exclusive states as a discriminated or literal union, not as a combination of booleans or optional fields.
+- `CODE-08 SHOULD` In a `switch` that branches on union members, assign the value to `never` in `default` so that a new member fails to compile.
+- `CODE-09 SHOULD` Use `undefined` for an omitted value and `null` for an explicit business-level empty value. Follow an existing protocol where it differs.
+- `CODE-10 SHOULD NOT` write new `enum`s, `namespace`s with runtime code or constructor parameter properties: Node running `.ts` directly and `erasableSyntaxOnly` both [reject](https://nodejs.org/api/typescript.html#typescript-features) syntax that needs transpiling. Use a literal union or an `as const` object for a fixed set of values.
 
-## Runtime, asynchronous work and errors
+## Asynchronous work and errors
 
-- `CODE-09 MUST`〔lint〕 Await or return promises, or handle rejections for background work. A bare `void` leaves rejections unhandled.
-- `CODE-10 MUST`〔lint〕 Treat caught values and promise rejection reasons as `unknown`. Narrow them with an error guard before passing them to UI or logs.
-- `CODE-11 MUST NOT`〔lint〕 use `eval`, `new Function` or string timers, or extend native prototypes.
-- `CODE-12 MUST`〔lint〕 Throw `Error` or a subclass so callers can recognize the error type.
-- `STATE-01 MUST NOT`〔lint〕 commit debugging output such as `console.log`. Use the project's logging or error reporting for production diagnostics.
+- `CODE-11 MUST`〔lint〕 Await or return every promise, or handle its rejection in place when it must run in the background. A bare `void` still leaves the rejection unhandled.
+- `CODE-12 MUST`〔lint〕 Treat caught values and promise rejection reasons as `unknown`. Narrow them with a guard such as `instanceof Error` before reading properties, never with `as Error`.
+- `CODE-13 MUST` Pass `{ cause }` when throwing a new error inside `catch`, so the original error is kept.
+- `CODE-14 MUST NOT`〔lint〕 commit debugging output such as `console.log` or `debugger`. Use the project's logging or error reporting for production diagnostics.
 
 ## Naming and modules
 
-- `CODE-13 MUST` Treat acronyms as words, as in `userId` rather than `userID`. Preserve external field names at protocol boundaries.
-- `CODE-14 SHOULD` Name values for their domain meaning and handlers for their actions.
-- `CODE-15 MUST`〔lint〕 Mark type-only dependencies with `import type` or inline `type`.
-- `CODE-16 MUST NOT`〔lint〕 repeat imports from one path when the bindings can be combined.
-- `CODE-17 SHOULD` Keep code that changes together in the same domain and extract it when another domain actually uses it. Default to named exports in TS modules and reserve `index.ts` for public interfaces.
-- `CODE-18 MUST` Remove runtime dependency cycles. Use type imports when only types are shared.
-- `CODE-19 SHOULD` Explain invariants, compatibility conditions and tradeoffs in Chinese when commenting on business logic, and preserve API and protocol names. Give ordinary TODOs an owner, trigger and plan.
+- `CODE-15 MUST` Spell acronyms as words, as in `userId` rather than `userID`. Keep the original field names of external protocols.
+- `CODE-16 MUST`〔lint〕 Mark type imports with `type`: write `import type` when the whole statement imports types (the inline form leaves a side-effect import under `verbatimModuleSyntax`), and merge into one statement with inline `type` when values come from the same path.
+- `CODE-17 SHOULD` Use named exports in TS modules, except in files where a framework or tool expects a default export.
+- `CODE-18 SHOULD` Keep `index.ts` to re-exports of a package's or domain's public interface, with no implementation. Files inside the same domain import each other from the source file, not through `index.ts`.
+- `CODE-19 SHOULD` Organize code that changes together by business domain, and extract it to a shared directory only once a second domain actually uses it.
+- `CODE-20 MUST NOT` introduce runtime dependency cycles. Use `import type` when modules share only types.
+- `CODE-21 SHOULD` Write business comments in Chinese to explain invariants, compatibility conditions or tradeoffs, keeping API and protocol names in their original form. Give an ordinary TODO an owner, a trigger and a plan.

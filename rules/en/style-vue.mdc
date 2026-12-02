@@ -1,52 +1,50 @@
 ---
-description: Use when writing or reviewing Vue 3 components, composables, routing or Pinia state. See the web engineering rules for package releases, SSR and admin authorization.
+description: Use when writing, changing or reviewing Vue 3 components, composables, routing and Pinia state. Covers the SFC contract, reactivity and templates, side effects and routing state. Package publishing, SSR and admin permissions belong to the web engineering topic.
 globs: "**/*.vue"
 alwaysApply: false
 ---
 
-# Vue 3 components and reactivity
+# Vue 3 component and reactivity conventions
 
-Apply [general.mdc](general.mdc) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)) and the JS/TS baseline in [style-js-ts.mdc](style-js-ts.mdc) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-js-ts.mdc)).
+Depends on: [general rules](general.mdc) (if missing, read the [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)) and the [JS/TS rules](style-js-ts.mdc) (if missing, read the [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-js-ts.mdc)).
 
-## Single-file components and their contracts
+## SFC and component contract
 
-- `VUE-01 SHOULD`〔lint〕 Default to `<script setup lang="ts">` in SFCs. Honor existing component API compatibility requirements.
-- `VUE-02 SHOULD`〔lint〕 Follow project block order, defaulting to script, template, then style.
-- `VUE-03 MUST` Create instance-owned mutable state inside setup or the composable call. A module-scope ref is shared by every instance.
-- `VUE-04 MUST`〔lint〕 Use compiler macros such as `defineProps` without importing them.
-- `VUE-05 MUST`〔lint〕 Emit an event to ask the parent to update a prop and never reassign a prop. Allow nested mutation only in tightly coupled components with an explicit project contract and a corresponding lint exception.
-- `VUE-06 MUST`〔lint〕 Use factories for object and array defaults in runtime declarations and `withDefaults`. Vue 3.5+ evaluates destructured prop defaults per instance.
-- `VUE-07 MUST`〔lint〕 Declare emitted events explicitly and type their arguments. Use a function prop, not emits, when the component needs a return value from the caller.
-- `VUE-08 SHOULD` Keep parent and child on the same model value: `defineModel` on Vue 3.4+, `modelValue` with `update:modelValue` on earlier versions.
-- `VUE-09 SHOULD` Forward relevant `$attrs` and listeners to the actual control in wrappers and multi-root components. Disable automatic inheritance when redirecting attributes.
-- `VUE-10 SHOULD` Extend structure through named, typed slot props. Expose needed commands such as `focus` through `defineExpose` and keep mutable state private.
-- `VUE-11 SHOULD` Reflect disabled, loading, readonly and error states in interaction, styling and accessibility attributes alike.
-- `VUE-12 SHOULD` Declare `provide`/`inject` keys as `InjectionKey<T>` so the type lives with the key. Do not use a string key plus `as`.
-- `CODE-20 MUST`〔lint〕 Use multi-word names for user components except the root `App`.
-- `CODE-21 SHOULD` Follow the project's SFC filename convention, defaulting to PascalCase.
+- `VUE-01 SHOULD`〔lint〕 Default to `<script setup lang="ts">` for SFCs; keep the matching component API where compatibility requires it.
+- `VUE-02 SHOULD`〔lint〕 Follow the project's block order; by default script, template, style.
+- `VUE-03 MUST` Create mutable state that is private to an instance inside setup or inside the composable call; refs at module scope are shared by every instance.
+- `VUE-04 MUST NOT`〔lint〕 Ask the parent to update a prop through an event instead of assigning to it. Nested mutation is allowed only in tightly coupled components the project has explicitly agreed on and exempted in lint.
+- `VUE-05 MUST`〔lint〕 Use factory functions for object and array defaults in runtime declarations and `withDefaults`; in Vue 3.5+, destructured prop defaults are evaluated per instance.
+- `VUE-06 MUST`〔lint〕 Declare emitted events explicitly with parameter types; pass functions whose return value is needed as props, not through emits.
+- `VUE-07 SHOULD` Back two-way binding with one model value shared by parent and child: `defineModel` in Vue 3.4+, `modelValue` and `update:modelValue` in older versions.
+- `VUE-08 SHOULD` Pass the relevant `$attrs` and listeners of wrapper controls and multi-root components to the element the user actually interacts with; disable automatic inheritance when redirecting them.
+- `VUE-09 SHOULD` Extend structure with named, typed slot props and expose necessary commands such as `focus` through `defineExpose`; keep privately writable state inside the component.
+- `VUE-10 SHOULD` Reflect the disabled, loading, readonly and error states in interaction, styling and accessibility attributes alike.
+- `VUE-11 SHOULD` Declare `provide`/`inject` keys as `InjectionKey<T>` so that the type and the key are declared together; do not use string keys with `as`.
+- `VUE-12 SHOULD` Follow the project convention for SFC file names; default to PascalCase.
 
 ## Reactivity and templates
 
-- `VUE-13 MUST`〔lint〕 Pass a getter, ref or reactive property access to `watch` or a composable for live values. Vue 3.5+ tracks destructured props only within the same `<script setup>`.
-- `VUE-14 SHOULD` Use `shallowRef` when deep proxying is costly and the data is replaced as a whole. Use `markRaw` for third-party objects that must retain their original instance.
-- `VUE-15 MUST`〔lint〕 Limit `computed` to pure, synchronous derivation. Keep requests and state writes out of template rendering.
-- `VUE-16 MUST` Discard stale results when a watcher is invalidated. Register Vue 3.5+ `onWatcherCleanup` before the first `await` ([why](https://vuejs.org/guide/essentials/watchers.html#side-effect-cleanup)); earlier versions use the callback's `onCleanup` parameter.
-- `VUE-17 SHOULD` Read reactive inputs inside the tracking context of a `useXxx` composable (`toValue` on Vue 3.3+). Expose read-only state and mutation or cancellation commands as needed, or return a promise for a one-shot result.
-- `VUE-18 MUST`〔lint〕 Give `v-for` items keys that are stable and unique among siblings. Do not key by index when insertion, removal, filtering or reordering can change an item's position.
-- `VUE-19 MUST NOT`〔lint〕 combine `v-if` and `v-for` on one element. Filter the list first or put the condition on a wrapper.
-- `VUE-20 SHOULD` Preserve the component instance or cache form values when inputs must survive conditional rendering. Move focus to an available control when the focused element is hidden and restore it after redisplay when needed.
+- `VUE-13 MUST`〔lint〕 Pass mutable values to `watch` or composables as getters, refs or reactive property accesses; in Vue 3.5+, destructured props stay reactive only within the same `<script setup>`.
+- `VUE-14 MUST` Register lifecycle hooks, `provide` and watchers before the first `await` in setup (including `<script setup>`); registered afterwards there is no active component instance, so they never bind to the component.
+- `VUE-15 MUST` Never write stale results back after a watcher is invalidated; in Vue 3.5+, register `onWatcherCleanup` before the first `await` ([why](https://vuejs.org/guide/essentials/watchers.html#side-effect-cleanup)); in older versions use the callback's `onCleanup` argument.
+- `VUE-16 SHOULD` Use `shallowRef` when deep reactivity is costly and data is replaced as a whole, and `markRaw` for third-party objects that must keep their original instance.
+- `VUE-17 MUST`〔lint〕 Keep `computed` synchronous and purely derived: no requests and no state writes during rendering.
+- `VUE-18 SHOULD` Have `useXxx` composables read mutable inputs inside a tracking context (`toValue` from Vue 3.3+); expose read-only state, mutation or cancel commands as needed, and return a one-shot result directly as a Promise.
+- `VUE-19 MUST`〔lint〕 Keep `v-for` keys stable and unique among siblings; never use the array index as the key for lists that can be spliced, filtered or reordered.
+- `VUE-20 SHOULD` Keep the component instance or cache form values when toggled content must preserve input; when hiding a focused element, move focus to an available control and restore it on demand after it is shown again.
 
-## State, effects and routing
+## State, side effects and routing
 
-- `STATE-02 MUST` Define cleanup for external resources and unbound watchers. Synchronously component-bound watchers stop on unmount; the owner stops unbound watchers created in async callbacks.
-- `STATE-03 MUST` Choose duplicate suppression, latest-wins, queuing or concurrent execution for repeatable actions. Let only current operations update results, errors or loading, including in `finally`, and prefer cancelling stale requests when the underlying API supports it.
-- `STATE-04 MUST` Handle async failures or document a justified fallback. Present and log each failure at the chosen layer without duplicate reports or silent catches.
-- `STATE-05 MUST` Prevent duplicate effects for critical writes. When retries are allowed, follow the idempotency contract with backoff, an attempt limit and a cancellation condition.
-- `STATE-06 MUST` Roll back or resynchronize failed optimistic updates. Surface partial success, failed rollback and server-corrected results.
-- `STATE-07 MUST` Watch only the route params or fields that drive the current behavior.
-- `STATE-08 SHOULD` Prefer named routes or the project's typed route helpers. Handle allow, redirect, cancellation and error paths in asynchronous guards.
-- `STATE-09 SHOULD` Keep shared or cross-page state in `useXxxStore`. Keep one-off form and dialog state in the component.
-- `STATE-10 MUST` Create Option Store state with a function. Return reactive state from Setup Stores, which do not implement `$reset()` ([docs](https://pinia.vuejs.org/core-concepts/state.html#Resetting-the-state)), and keep getters pure.
-- `STATE-11 MUST` Rethrow a failed async action in a Setup Store, optionally after updating the store's error state, so the caller decides how to report it under `STATE-04`. A swallowed failure never fires [`$onAction`'s `onError`](https://pinia.vuejs.org/core-concepts/actions.html#Subscribing-to-actions).
-- `STATE-12 MUST` Use `storeToRefs` when destructured store state or getters must stay reactive. Actions can be destructured directly.
-- `STATE-13 MUST NOT` put runtime objects such as DOM nodes, routers, promises or third-party instances in an ordinary business store. A dedicated runtime store must clean up its resources.
+- `STATE-01 MUST` Give external resources and watchers that are not bound to the component scope a cleanup point: watchers bound synchronously to the component stop on unmount; those created in async callbacks are stopped by their creator.
+- `STATE-02 MUST` Choose deduplication, latest-wins, queuing or concurrency for operations that can be triggered repeatedly; only operations still in effect may update results, errors or loading (in `finally` too), cancelling stale requests first when the underlying call supports it.
+- `STATE-03 MUST` Handle async failures or a degradation with a stated basis; notify and log a given failure at one chosen layer, neither reporting it repeatedly nor swallowing it silently.
+- `STATE-04 MUST` Prevent critical writes from taking effect twice; where retries are allowed, follow the idempotency contract with backoff, a retry cap and a cancellation condition.
+- `STATE-05 MUST` Roll back or resynchronise a failed optimistic update, and show the user partial success, a failed rollback and server-corrected results.
+- `STATE-06 MUST` Watch only the route parameters or fields that drive the current behaviour.
+- `STATE-07 SHOULD` Prefer named routes or the project's typed route helpers; make allow, redirect, cancel and error paths explicit in async guards.
+- `STATE-08 SHOULD` Keep shared or cross-page state in `useXxxStore`; leave one-off form and dialog state in the component.
+- `STATE-09 MUST` Create Option Store state with a function and keep getters pure; a Setup Store has no built-in `$reset()`, so implement one when a reset is needed ([docs](https://pinia.vuejs.org/core-concepts/state.html#Resetting-the-state)).
+- `STATE-10 MUST` Re-throw a failed async action in a Setup Store (optionally updating the store's error state) and let the caller decide how to notify, per `STATE-03`; after the error is swallowed, [`$onAction`'s `onError`](https://pinia.vuejs.org/core-concepts/actions.html#Subscribing-to-actions) does not fire either.
+- `STATE-11 MUST` Use `storeToRefs` when destructuring store state or getters that must stay reactive; actions can be destructured directly.
+- `STATE-12 MUST NOT` Keep runtime objects such as DOM nodes, routers, Promises or third-party instances in an ordinary business store; a dedicated runtime store must release its resources.

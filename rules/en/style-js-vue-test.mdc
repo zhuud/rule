@@ -1,19 +1,24 @@
 ---
-description: Use when writing or reviewing JS, TS or Vue tests. Covers behavior assertions, asynchronous work, side effects and visual regression. See the web engineering rules for CI gates.
-globs: "**/*.spec.ts, **/*.test.ts, **/*.spec.tsx, **/*.test.tsx, **/*.spec.js, **/*.test.js, **/*.spec.jsx, **/*.test.jsx, **/__tests__/**, **/e2e/**"
+description: Use when writing, changing or reviewing unit, component and browser tests for JS, TS and Vue. Covers contract-based assertions, real-browser and visual regression coverage, waiting, isolation, mocks and fake timers. See the web engineering rules for CI gates.
+globs: "**/*.spec.ts, **/*.test.ts, **/*.spec.tsx, **/*.test.tsx, **/*.spec.js, **/*.test.js, **/*.spec.jsx, **/*.test.jsx, **/*.spec.mts, **/*.test.mts, **/*.spec.cts, **/*.test.cts, **/*.spec.mjs, **/*.test.mjs, **/*.spec.cjs, **/*.test.cjs, **/__tests__/**, **/e2e/**, **/vitest.config.*, **/playwright.config.*"
 alwaysApply: false
 ---
 
-# Frontend testing
+# Frontend testing conventions
 
-Apply the [JS/TS rules](style-js-ts.mdc) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-js-ts.mdc)). For Vue components, also apply the [Vue rules](style-vue.mdc) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-vue.mdc)).
+Depends on: [general rules](general.mdc) (if missing, read the [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)) and the [JS/TS rules](style-js-ts.mdc) (if missing, read the [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-js-ts.mdc)). When testing Vue components, also read the [Vue rules](style-vue.mdc) (if missing, read the [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-vue.mdc)).
 
-## Behavior and isolation
+## Assertions and waiting
 
-- `QA-01 SHOULD` Assert public contracts: function results and errors, the state transitions of store actions, and components driven through props, slots or user actions and asserted against the DOM or emitted events. Prefer role and accessible name to locate interactive elements.
-- `QA-02 SHOULD` Use the project's test stack. Exercise behavior in a real browser when results depend on actual layout, focus movement, dragging or hydration. For visual regressions, cover the affected themes, viewports and states.
-- `QA-03 MUST` Wait for the state the assertion needs. Await `trigger()`, `setValue()` or `nextTick()` for Vue DOM updates. For external requests, resolve or reject the mock before waiting for callbacks and rendering (e.g. `flushPromises()`). Use auto-retrying assertions in the browser and never a fixed delay to guess when work has finished.
-- `QA-04 SHOULD` For a composable with side effects, unmount it and then dispatch the event, advance the timer or settle the old request. Verify that resources were released or that the operation did not overwrite state.
-- `QA-05 SHOULD` Mock external responses at the existing service or network boundary. Isolate stores, mocks and clocks per test so each runs independently and in any order.
-- `QA-06 MUST` Use fake timers only in tests that depend on advancing time and restore real timers in `afterEach`. Timer-based waits such as `flushPromises()` freeze under fake timers; advance them with `advanceTimersByTimeAsync` ([Vitest](https://vitest.dev/api/vi.html#vi-usefaketimers)).
-- `QA-07 MUST` Hoisted mock factories such as `vi.mock` may reference only variables declared with `vi.hoisted()` ([why](https://vitest.dev/api/vi.html#vi-hoisted)), never other module-level variables.
+- `QA-01 SHOULD` Assert the public contract: return values and errors for functions, state changes for store actions, and for components the rendered output and emitted events after driving them through props, slots or user actions. Locate interactive elements by role and accessible name, or by a test-only attribute such as `data-testid` when the test library has no role queries. Do not read internal state from `wrapper.vm` or locate by style class or DOM structure.
+- `QA-02 SHOULD` Cover behavior in a real browser when the result depends on actual layout, focus movement, dragging or hydration: jsdom and happy-dom do no layout, so sizes and positions read as 0. For visual regression, pick scenarios from the affected themes, viewports and states.
+- `QA-03 MUST` Wait for the state the assertion needs, never for a fixed delay. Await `trigger()`, `setValue()` or `nextTick()` for Vue DOM updates. Let a mocked request resolve or reject, then `await flushPromises()` for callbacks and rendering. Write promise assertions as `await expect(p).resolves/rejects`. In browser tests use auto-retrying assertions (`await expect(locator).toBeVisible()`), not `expect(await locator.isVisible())`.
+- `QA-04 SHOULD` Test the cleanup of a composable with side effects: after unmounting, trigger the event again, advance the timers or let the old request return, then assert that resources were released and state was not overwritten.
+
+## Isolation and mocks
+
+- `QA-05 SHOULD` Mock external responses only at the existing service layer or the network boundary, not modules and functions inside the unit under test.
+- `QA-06 SHOULD` Start every test from clean state so it runs alone and in any order. In store unit tests, call `setActivePinia(createPinia())` in `beforeEach`. In component tests, pass a new `createTestingPinia()` to every mount; by default it replaces actions with spies that do not execute them, so pass `stubActions: false` when the real action must run. Call `unmount()` after a test on components mounted into the document with `attachTo`.
+- `QA-07 SHOULD` Restore mocks between tests according to their kind, through the project's existing config options or `afterEach`: `restoreMocks` for `vi.spyOn` ([`vi.restoreAllMocks()`](https://vitest.dev/api/vi.html#vi-restoreallmocks) restores spies only and does not reset `vi.fn()`), `mockReset` for `vi.fn()` implementations, and `unstubGlobals` and `unstubEnvs` for `vi.stubGlobal` and `vi.stubEnv`.
+- `QA-08 MUST` Use fake timers only in tests that depend on advancing time, and call `vi.useRealTimers()` in `afterEach`. [While they are on](https://vitest.dev/api/vi.html#vi-usefaketimers), timer-based waits such as `flushPromises()` freeze, so advance them with `vi.advanceTimersByTimeAsync()`.
+- `QA-09 MUST` Call `vi.mock` at the top level of the module. Its factory may reference only variables declared with [`vi.hoisted()`](https://vitest.dev/api/vi.html#vi-hoisted), never other top-level variables or static imports.

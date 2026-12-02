@@ -1,29 +1,34 @@
 ---
-description: 设计或审查 HTTP、gRPC 接口与 proto 定义：字段编号与兼容、错误与状态映射、分页、幂等键、超时与版本。具体语言实现见对应语言规则，表结构见 MySQL 规则。
+description: 设计或审查 HTTP、gRPC 接口与 proto 定义：字段与枚举兼容、错误与状态映射、重试与幂等、超时、分页和版本。具体语言实现见对应语言规则，表结构见 MySQL 规则。
 globs: "**/*.proto"
 alwaysApply: false
 ---
 
 # HTTP / gRPC / proto 接口设计规范
 
-依赖：通用规则 [general.mdc](general.mdc)（不存在则读 [远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）；修改 proto 后按其第 3 节运行生成命令。
+依赖：[通用规则](general.mdc)（不存在则读[远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）。修改 proto 后按其「执行与设计边界」重新生成代码。
 
 ## 1. proto 定义与兼容
 
-- `PROTO-01 MUST` 只新增字段；不改已有字段的编号、类型、标签（`optional` / `repeated`）和名字。
-- `PROTO-02 MUST` 不复用已 `reserved` 或已删除字段的编号；删除字段先标 `[deprecated = true]`，到期后 `reserved` 其编号与名字。
-- `PROTO-03 MUST` 破坏性变更（删字段、改类型或语义、改枚举值）在 proto 注释与交付中标 `BREAKING`，按 general.mdc 第 2 节确认，旧字段保留一个发布周期。
+- `PROTO-01 MUST` 已发布字段不改编号、类型和名字，不增减 `optional` / `repeated`，不移入或移出 `oneof`；二进制兼容的改动（改名、增减 `optional`、移入新 `oneof`）同样破坏 ProtoJSON 或生成代码。需要变更时新增字段，旧字段按 `PROTO-02` 弃用。
+- `PROTO-02 MUST` 删除字段或枚举值时，先标 `[deprecated = true]` 并保留一个发布周期，删除后 `reserved` 其编号和名字；编号不复用。
+- `PROTO-03 MUST` 破坏性变更（`PROTO-01` 所列改动，删除字段或枚举值，改变含义、单位、默认行为或收紧校验）先按通用规则「需求与澄清」确认，并在 proto 注释标 `BREAKING`。
 - `PROTO-04 SHOULD` 每个方法用专属的 `XxxRequest` / `XxxResponse` 消息，不用 `google.protobuf.Empty`，以便后续加字段。
-- `PROTO-05 SHOULD` 局部更新用 `FieldMask`（AIP-134）或 proto3 `optional` 表达「未传」，不靠零值判断。
+- `PROTO-05 SHOULD` 局部更新等需要区分「未传」和零值的场景，用 `FieldMask`（AIP-134）或给标量字段加 proto3 `optional`，不用零值判断是否传入。
+- `PROTO-06 SHOULD` 给响应里的枚举加值前，核对调用方对未识别的值有默认处理（ProtoJSON 解析默认拒绝未知枚举名）；预期会扩充的枚举在注释写明，调用方按开放集合处理。
+- `PROTO-07 SHOULD` 时间点用 `google.protobuf.Timestamp`，时长用 `google.protobuf.Duration`，不用整数或字符串另行约定单位、精度和时区；项目已有统一表示时沿用。
 
 ## 2. HTTP 与 gRPC 协议语义
 
 - `HTTP-01 MUST` HTTP 状态码与 gRPC `status.Code` 只在边界层（Gin 中间件、gRPC 拦截器）按同一张映射表转换；业务层返回带业务码的错误，不直接写 HTTP 状态或 `status.Error`。
-- `HTTP-02 SHOULD` 映射沿用项目既有表，无约定时按 AIP-193（grpc-gateway 同此）：`InvalidArgument`、`FailedPrecondition`、`OutOfRange`→400，`AlreadyExists`、`Aborted`→409（请求带 `If-Match` 的版本冲突用 412），`Unauthenticated`→401，`PermissionDenied`→403，`NotFound`→404，`ResourceExhausted`→429，`Canceled`→499，`Unimplemented`→501，`Unavailable`→503，`DeadlineExceeded`→504，其余→500；绑定层无法解析或缺少必填给 400。
-- `HTTP-03 MUST` 错误响应用统一信封：业务码、消息和 `request_id`；HTTP 放 JSON body，gRPC 放 `status.Details`（`errdetails`）。沿用项目既有信封，无约定时用 `{ code, message, request_id }`。
-- `HTTP-04 MUST` 列表接口分页用游标（`page_size` + `page_token` / `next_page_token`，AIP-158）或页码（`page` + `page_size` / `total`）二选一，在接口注释写明；同一接口不混用。
-- `HTTP-05 MUST` 可能被重试的非幂等写请求（POST、gRPC `Create` 及自定义方法）带幂等键：gRPC 放请求体 `idempotency_key` 字段，HTTP 放 `Idempotency-Key` 请求头；沿用项目既有名称，无约定时用此默认。服务端对重复键返回首次结果，不重复产生副作用。
-- `HTTP-06 MUST` deadline 在入口设置（HTTP 中间件、gRPC 框架）并随 `context.Context` 传给全部下游调用；下游不重新起算（不用 `context.Background()` 或 `context.WithoutCancel` 抹掉 deadline），需要更短时限就在入口 ctx 上再派生。脱离请求生命周期的异步任务在代码注释写明。
-- `HTTP-07 MUST` 接口版本写在 URL 前缀（`/v1/`）或 proto 包名（`foo.v1`），同一服务只用一种；不在方法名或字段名中拼版本号。
-- `HTTP-08 MUST` GET 与 HEAD 不改变状态；PUT 整体替换且幂等，PATCH 局部更新，其余动作（登录、导入、自定义操作）用 POST。
-- `HTTP-09 SHOULD` 资源路径用复数集合 + 标识层级（`/v1/users/{user_id}/orders/{order_id}`），路径参数名与 proto 字段名一致；gRPC 方法名用动词 + 资源（`GetOrder`、`ListOrders`、`CreateOrder`）。
+- `HTTP-02 SHOULD` 映射沿用项目既有表；无约定时按 [`google/rpc/code.proto`](https://github.com/googleapis/googleapis/blob/master/google/rpc/code.proto)（grpc-gateway 同此）：`InvalidArgument`、`FailedPrecondition`、`OutOfRange`→400；`Unauthenticated`→401；`PermissionDenied`→403；`NotFound`→404；`AlreadyExists`、`Aborted`→409（请求带 `If-Match` 的版本冲突按 RFC 9110 用 412）；`ResourceExhausted`→429；`Canceled`→499；`Unimplemented`→501；`Unavailable`→503；`DeadlineExceeded`→504；其余→500。
+- `HTTP-03 MUST` 错误响应用统一信封，含业务码、消息和 `request_id`：HTTP 放 JSON body，gRPC 放 `google.rpc.Status` 的 `details`（`ErrorInfo` 带业务码，`RequestInfo` 带 `request_id`）。沿用项目既有信封，无约定时用 `{ code, message, request_id }`。
+- `HTTP-04 MUST` 对外的错误消息不含堆栈、SQL、内部地址或下游原始错误；细节只进日志，用 `request_id` 关联。
+- `HTTP-05 SHOULD` 只把 `Unavailable`（HTTP 503）当作可原样重试的信号：服务端仅对瞬时故障返回它，客户端仅对它自动重试并退避。并发冲突返回 `Aborted`（调用方从读-改-写起点重来），状态不满足返回 `FailedPrecondition`；`DeadlineExceeded`、`Internal`、`Unknown` 不自动重试。
+- `HTTP-06 MUST` 可能被重试的非幂等写请求（POST、gRPC `Create` 及自定义方法）带幂等键，没有幂等键就不重试：gRPC 放请求消息的 `idempotency_key` 字段，HTTP 放 `Idempotency-Key` 请求头；沿用项目既有名称，无约定时用此默认。服务端对重复键返回首次结果，不重复产生副作用。
+- `HTTP-07 MUST` 在入口（HTTP 中间件、gRPC 框架）给每个请求设 deadline，并传给全部下游调用；下游只用剩余时间或更短的时限，不重新起算。脱离请求生命周期的异步任务在代码注释写明。
+- `HTTP-08 MUST` GET、HEAD 不改变状态；PUT 整体替换，DELETE 删除，二者幂等；PATCH 局部更新；创建和其余动作（登录、导入、自定义操作）用 POST。
+- `HTTP-09 MUST` 列表接口从首版起分页（事后加分页是破坏性变更），用游标（`page_size` + `page_token` / `next_page_token`，AIP-158）或页码（`page` + `page_size` / `total`）二选一，在接口注释写明；同一接口不混用。
+- `HTTP-10 MUST` 列表接口给 `page_size` 设服务端默认值和上限并写进接口注释：未传或为 0 用默认值，超过上限按上限返回（AIP-158）。
+- `HTTP-11 SHOULD` JSON 中可能超过 2^53 的整数（如雪花 ID）用字符串传输，与 ProtoJSON 对 64 位整数的编码一致。
+- `HTTP-12 MUST` 接口版本写在 URL 前缀（`/v1/`）或 proto 包名（`foo.v1`），同一服务只用一种；不在方法名或字段名中拼版本号。

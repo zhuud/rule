@@ -1,78 +1,78 @@
 ---
-description: Use for browser security, frontend quality and CI, library publishing, Vue SSR or admin permissions and CRUD. Component, style and test implementation follow their file-specific rules.
+description: Use when designing or reviewing browser security, frontend quality and CI, component library publishing, Vue SSR, or admin permissions and CRUD. Component, style and test code follow the corresponding file rules.
 alwaysApply: false
 ---
 
-# Frontend engineering
+# Frontend engineering topics
 
-Apply the [JS/TS rules](style-js-ts.mdc) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-js-ts.mdc)). For Vue work, also apply the [Vue rules](style-vue.mdc) ([remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-vue.mdc)).
+Depends on: [general rules](general.mdc) (if missing, read the [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)), the [JS/TS rules](style-js-ts.mdc) (if missing, read the [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-js-ts.mdc)), and where Vue is involved the [Vue rules](style-vue.mdc) (if missing, read the [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-vue.mdc)).
 
 ## Browser security <a id="security"></a>
 
-- `SAFE-01 MUST`〔lint〕 Display external data with text interpolation or `textContent` by default. When HTML rendering is required, accept only trusted or sanitized HTML (lint only flags `v-html`).
-- `SAFE-02 MUST NOT` compile untrusted input into templates, scripts or event handlers. Map user-selectable styles to predefined classes or validated property values.
-- `SAFE-03 MUST`〔lint〕 Include `rel="noopener noreferrer"` on links that open a new window. Lint only checks templates.
-- `SAFE-04 MUST NOT` expose server-side secrets, private tokens or internal-only addresses in frontend source, static assets or client environment configuration.
-- `SAFE-05 SHOULD` When displaying or copying sensitive fields, disclose only what the user is authorized to see and needs for the task. Exclude credentials, unredacted personal identifiers and full responses from logs, analytics and error reports.
-- `SAFE-06 MUST` Set an exact `targetOrigin` when sending sensitive data to a specific window. Before handling a message, validate its `origin` and payload structure, and its `source` when the protocol binds the sender to a particular window. Restrict sandbox capabilities and permissions for untrusted iframes as needed.
-- `SAFE-07 SHOULD` Check new scripts and HTML sinks against the deployed CSP and Trusted Types policies. SRI can verify the integrity of an external script or stylesheet with fixed contents.
-- `SAFE-08 SHOULD` Set `HttpOnly` and `Secure` on session cookies and choose `SameSite` for the sign-in flow. Prefer short-lived, in-memory access tokens when the browser must hold them. Keep refresh tokens out of Web Storage and rotate them according to the authentication service contract.
-- `SAFE-09 MUST` Use a method intended for state changes, such as POST, for cookie-authenticated writes. Validate CSRF defenses on the server, preferably through the framework's checks. Origin-based defenses require an exact match against a trusted origin; reject requests with missing origin evidence or require another valid check.
-- `SAFE-10 MUST` Resolve user-controlled links and redirect targets with `URL` against a trusted base. Reject invalid URLs and schemes outside the allowlist. For internal-only navigation, also compare the resolved `origin`.
-- `SAFE-11 MUST` Check upload permissions, size and allowed file types on the server; a client-provided MIME type or filename extension is not evidence. Authorize restricted downloads, previews and exports by object and data scope, and sanitize download filenames. Revoke local Blob URLs after use. The issuer controls when remote temporary links expire.
+- `SAFE-01 MUST`〔lint〕 Show external data with text interpolation or `textContent` by default; where HTML must be rendered, accept trusted content or sanitised HTML only (lint checks `v-html` only).
+- `SAFE-02 MUST NOT` Compile untrusted input into templates, scripts or event handlers; map optional styles to preset classes or validated attribute values.
+- `SAFE-03 MUST`〔lint〕 Links that open a new window carry `rel="noopener noreferrer"`; lint checks templates only.
+- `SAFE-04 MUST NOT` Put server secrets, private tokens or internal-only addresses into frontend source, static assets or client environment configuration; review the build configuration (Vite's `envPrefix`, `define`, `publicDir`) and the final output to confirm none of these values are exposed.
+- `SAFE-05 SHOULD` When displaying or copying sensitive fields, disclose only what the current user is permitted to see and the task needs; keep credentials, unredacted personal identifiers and full responses out of logs, analytics and error reporting.
+- `SAFE-06 MUST` Set an exact `targetOrigin` when posting sensitive data to a specific window; validate the `origin` and the data structure before handling a message, and match the `source` too when the protocol is bound to a window; restrict the sandbox and permissions of untrusted iframes as needed.
+- `SAFE-07 SHOULD` Before adding a script or HTML write point, check the deployed CSP and Trusted Types; SRI can verify the integrity of external scripts or styles with fixed content.
+- `SAFE-08 SHOULD` Session cookies use `HttpOnly` and `Secure`, with `SameSite` chosen by the login flow; an access token the browser must hold stays short-lived in memory, and a refresh token does not go into Web Storage and is rotated as the auth service specifies.
+- `SAFE-09 MUST` Send cookie-authenticated writes with POST or another method that carries write semantics; the server verifies CSRF protection, reusing the framework's check where possible. When defending by origin, match trusted origins exactly and reject or require another valid check when the origin is missing.
+- `SAFE-10 MUST` Parse user-controlled links and redirect targets as a `URL` against a trusted base, rejecting invalid addresses and protocols that are not allowed; when restricted to the site, also compare the resolved `origin`.
+- `SAFE-11 MUST` The server validates the permission, size and allowed file types of uploads; the client's MIME type and extension are not evidence.
+- `SAFE-12 MUST` Authorise restricted downloads, previews and exports by object and data scope, and sanitise file names; release local Blob URLs after use and let the issuer control the validity of remote temporary links.
+- `SAFE-13 MUST NOT` Generate tokens, verification codes, reset links or other values that must be unpredictable with `Math.random()`; use `crypto.getRandomValues` or `crypto.randomUUID`.
+- `SAFE-14 MUST NOT` Write or merge user-controlled keys into plain objects that inherit from `Object.prototype`; build keyed lookups with `Map`, `Set` or `Object.create(null)` ([OWASP](https://github.com/OWASP/CheatSheetSeries/blob/master/cheatsheets/Prototype_Pollution_Prevention_Cheat_Sheet.md)).
 
 ## Quality and CI <a id="quality"></a>
 
-- `BASE-06 SHOULD` Enable strict type checking in Vue 3 projects that use TypeScript. Use the project's lint configuration for scripts, single-file components and styles.
-- `BASE-07 MUST` Run the applicable lint checks, unit tests, type checks and production builds in CI; a failed check blocks the merge. Vite [only transpiles TS](https://vite.dev/guide/features.html#transpile-only), so type-check SFCs with `vue-tsc`.
-- `BASE-08 SHOULD` For changes spanning packages, run the existing workspace checks for affected packages first and the root checks before merging.
-- `BASE-09 MUST` Commit the lockfile for the project's package manager. In CI, use a locked install (`npm ci`, `pnpm install --frozen-lockfile`) that fails if the manifest and lockfile disagree.
-- `QA-08 SHOULD` Locate the bottleneck with profiling, bundle analysis or measurements, then measure the same page with the same data volume and conditions after the change. For admin applications, prioritize initial table rendering and key operations. For public pages, report the 75th percentile from real visits separately for mobile and desktop: LCP ≤ 2.5 s, INP ≤ 200 ms and CLS ≤ 0.1 ([Web Vitals](https://web.dev/articles/vitals)); when field samples are insufficient, report only lab regression results.
-- `QA-09 SHOULD` Choose an optimization for the measured bottleneck: paginate or virtualize expensive lists, defer heavy modules outside the initial view when initial downloads are too large, and cache repeated sorts and formatter construction by their inputs.
-- `UI-14 SHOULD` Reuse project resources and the fallback language for localized or shared copy. Format numbers and dates for the display locale with `Intl` or project tools. Specify the currency for monetary amounts and the display time zone for dates shown across zones.
+- `BASE-07 SHOULD` Enable strict type checking in Vue 3 + TS projects and keep to the project lint configuration that covers scripts, SFCs and styles.
+- `BASE-08 MUST` CI runs the lint, unit tests, type check and production build that apply to the project, and any failure blocks the merge; Vite [only transpiles TS](https://vite.dev/guide/features.html#transpile-only), so type-check SFCs with `vue-tsc`.
+- `BASE-09 SHOULD` For a cross-package change, check the affected packages with the workspace's existing scripts first and run the root-level checks before merging.
+- `QA-10 SHOULD` Before optimising, locate the bottleneck with a profile, a bundle analysis or measured metrics, and re-measure after the change on the same page, data volume and conditions; for admin pages measure the first screen of tables and the key operations, and for public pages look at real-visit p75 on mobile and desktop: `LCP ≤ 2.5 s`, `INP ≤ 200 ms`, `CLS ≤ 0.1` ([Web Vitals](https://web.dev/articles/vitals)). Report only lab regressions when field samples are insufficient.
+- `QA-11 SHOULD` Choose measures by the measured bottleneck: paginate or virtualise long lists, defer heavy modules that are not needed for the first screen when the initial download is too large, and cache by dependency when sorting or creating formatters repeatedly.
+- `UI-15 SHOULD` Reuse the project's message resources and fallback language for multiple languages or shared copy; format numbers and dates with `Intl` or the project's tools in the display locale, stating the currency for amounts and the display time zone for dates across time zones.
 
-## Component libraries and package releases <a id="packages"></a>
+## Component libraries and package publishing <a id="packages"></a>
 
-- `CODE-22 MUST` Access other workspace packages through public entry points. Only tests and agreed internal APIs may access another package's implementation.
-- `CODE-23 SHOULD` Update affected documentation, examples and contract tests when a public component's defaults, events, slot props, style tokens or accessibility behavior change.
-- `QA-10 MUST` Declare `name` and `version` in packages published to npm. Compatible releases must preserve supported subpaths when introducing or changing `exports`, and every declared entry point, module format and type must resolve to a file in the published package.
-- `QA-11 MUST` When the host provides Vue, declare a compatible version range in `peerDependencies` and exclude the Vue runtime from the library bundle. When configuring `sideEffects`, preserve CSS and other side effects consumers need.
-- `QA-12 SHOULD` Install the actual release tarball in an independent consumer project and verify imports, types and styles through public entry points. Test SSR, on-demand loading or tree-shaking when the package promises support.
+- `CODE-22 MUST` Workspace packages reference each other through their public entries; only tests or agreed internal interfaces may reach into another package's implementation.
+- `CODE-23 SHOULD` When the defaults, events, slot props, style tokens or accessibility behaviour of a shared component change, update the affected docs, examples and contract tests.
+- `QA-12 MUST` A package published to npm declares `name` and `version`; when introducing or changing `exports`, keep the supported subpaths for compatible releases and make every declared entry, module format and type resolve to a file inside the published package, with the `types` condition first.
+- `QA-13 MUST` When the host provides Vue, declare the compatible range in `peerDependencies` and exclude the Vue runtime from the library output; when setting `sideEffects`, keep the side effects consumers need, such as CSS.
+- `QA-14 SHOULD` Install the actually published tarball into a standalone consumer project and verify imports, types and styles through the public entry, plus SSR, on-demand loading or tree-shaking as promised.
 
-## Build artifacts and release checks <a id="build"></a>
+## Build output and release checks <a id="build"></a>
 
-- `QA-13 MUST` Inspect which values environment variable prefixes, compile-time substitutions and static file copying expose to the client, and check the final artifacts. For Vite, review `envPrefix`, `define` and `publicDir`.
-- `QA-14 MUST` Record additions, deprecations, breaking changes to public APIs and changes to default behavior in release notes. Follow the project's versioning policy and provide a migration path when existing usage is affected.
-- `QA-15 MUST` Audit locked dependencies for known vulnerabilities in CI. High or critical findings block merging unless an exemption records the affected scope, rationale and review deadline.
+- `QA-15 MUST` Record public API additions, deprecations, breaking changes and default behaviour changes in the release notes; release by the project's versioning policy and give a migration path when existing usage is affected.
+- `QA-16 MUST` CI audits the locked dependencies for known vulnerabilities; high severity or above blocks the merge, and an exemption records its scope, reason and review date.
 
 ## SSR and plugins <a id="ssr"></a>
 
-- `STATE-14 MUST` Create an independent app and any router and stores it uses for each SSR request. Keep mutable request data such as credentials, tenant and locale only in that request's context.
-- `STATE-15 MUST` Use server-compatible APIs during SSR module initialization and rendering. Move browser-only operations to a client lifecycle hook or a platform adapter.
-- `STATE-16 MUST` Use consistent inputs for server-rendered HTML and the first client render. If time, random IDs or the local time zone affect initial output, reuse values supplied by the server or defer display until after mount.
-- `STATE-17 MUST` Serialize into HTML only the state the current user may see and the client needs for hydration. Escape it for the embedding context and exclude credentials, private configuration and internal stack traces.
-- `STATE-18 SHOULD` Register plugins on the app passed to them. Do not let a process-wide "installed" flag skip registration on later apps. Have directives release the DOM listeners and observers they create on unmount.
+- `STATE-13 MUST` Create a separate app with its own router and store for every SSR request; request-specific data such as credentials, tenant and language lives only in that request's context.
+- `STATE-14 MUST` Module initialisation and rendering code reachable from SSR use only server-available APIs; browser-only calls go into client lifecycle hooks or a platform adapter layer.
+- `STATE-15 MUST` Server HTML and the client's first render use the same input; when the time, random IDs or the local time zone affect the first screen, reuse the server's initial values or show them after mount, and use `useId` for component and DOM ids (Vue 3.5+).
+- `STATE-16 MUST` Serialise into HTML only the state the current user may see and hydration needs, escaped for the embedding position, excluding credentials, private configuration and internal error stacks.
+- `STATE-17 SHOULD` Plugins register on the app passed in rather than skipping later apps through a process-level "installed" flag; directives release the DOM listeners and observers they created on unmount.
 
 ## Admin applications <a id="admin"></a>
 
-- `ADMIN-01 SHOULD` Scope persisted preferences by user and, where applicable, tenant. Migrate old formats or fall back to defaults.
-- `ADMIN-02 SHOULD` Reuse the application's layout and routing entry points. Define the type and meaning of route metadata shared by menus and guards in one place.
-- `ADMIN-03 MUST` Validate menus and routes received from the backend at the boundary and map page identifiers to locally registered components.
-- `ADMIN-04 MUST` Declare public routes explicitly. Make guards wait until permission data is ready and handle load failure, access denial and session expiry separately, ending navigation or redirecting to a reachable page without creating a loop.
-- `ADMIN-05 MUST` Have the backend verify identity, action and target data scope, including applicable tenant and row restrictions, on each request. Apply the same permission semantics to menus, routes and buttons.
-- `ADMIN-06 MUST` On logout, tenant change or reduced permissions, remove obsolete dynamic routes and invalidate tabs, KeepAlive views and cached data from the old authorization scope.
-- `ADMIN-07 MUST` Give a KeepAlive-cached page component a name equal to its route name with `defineOptions({ name })`. A `name` [inferred from the filename](https://vuejs.org/api/options-misc.html#name) by `<script setup>` never matches when the file is `index.vue`, so the page is not cached.
-- `ADMIN-08 MUST` Before navigating away, closing a tab or switching records, handle unsaved edits with a confirmation, a saved draft or an explicit discard policy.
-- `ADMIN-09 SHOULD` Give filters, sorting and pagination a single source of truth each. Reset the page or cursor when the query changes and preserve the query when paging. Only non-sensitive criteria belong in URLs used for sharing or back navigation.
-- `ADMIN-10 MUST` Identify table rows by stable primary keys. After a refresh, filter change or permission change, recompute affected selections, expanded rows, editing state and bulk action targets.
-- `ADMIN-11 MUST` When replacing a list, accept only a response for the current query and page. When appending, merge pages by the current query and page number or cursor to prevent stale, duplicate or out-of-order results.
-- `ADMIN-12 SHOULD` Distinguish loading, an empty result, access denial and request failure. Keep the query criteria after a retryable failure.
-- `ADMIN-13 SHOULD` Expose only authorized bulk actions required by the task. Show the scope and item count before a high-impact action and require confirmation for an irreversible one. Report partial success per item and retry only failures that can be safely replayed.
-- `ADMIN-14 MUST` Create independent form state on each open or record switch. Disable writes in read-only mode and submit only editable fields in edit mode.
-- `ADMIN-15 MUST` Preserve input after a failed save and map server validation errors to their fields. On success, update from the server's result. Handle a failed optimistic update under `STATE-06`.
-- `ADMIN-16 MUST` Handle credentials, response structure and errors in the request layer and expose domain operations to pages. Identify session expiry according to the authentication contract and surface a 403 for insufficient permissions directly.
-- `ADMIN-17 MUST` Coalesce concurrent token refreshes for the same session and bypass the refresh interceptor on the refresh call. Clear the login state for an invalid session and apply a late result only to its original session. Replay each original request at most once, and replay writes only under a safe replay contract.
-- `ADMIN-18 MUST` Exclude mock implementations from production bundles. Mock responses for development, tests and demos must share types with the real API or have their structure checked automatically.
-- `ADMIN-19 SHOULD` Update charts when the container resizes or the theme changes, label data units and distinguish empty results from errors. Tie chart loading and disposal to the component lifecycle.
-- `ADMIN-20 MUST` Identify the source of generated code, the generation command and which parts allow manual edits. Customize regenerable files through schemas, templates or extension points.
-- `ADMIN-21 SHOULD` Use typed schemas for repeated table and form structures and keep complex behavior in testable business code. When upgrading persisted configuration, support old formats or verify migrations with fixtures from earlier versions.
+- `ADMIN-01 SHOULD` Isolate persisted preferences by user and, where applicable, tenant, migrating old formats or falling back to defaults.
+- `ADMIN-02 SHOULD` Reuse the existing layout and route entries, and declare the route meta types and semantics shared by menus and guards in one place.
+- `ADMIN-03 MUST` Validate backend-delivered menus or routes at the boundary and map page identifiers to locally registered components.
+- `ADMIN-04 MUST` Declare public routes explicitly; the guard waits for permissions to be ready and, on load failure, denied access and expired session, ends the navigation or redirects to a reachable page without redirect loops.
+- `ADMIN-05 MUST` The backend verifies identity, operation and target data scope on every request (including applicable tenant and row-level limits); the frontend controls menus, routes and buttons by the same permission semantics.
+- `ADMIN-06 MUST` On logout, tenant switch or permission reduction, remove the dynamic routes that are no longer valid and invalidate the tabs, KeepAlive caches and data caches of the old permission scope.
+- `ADMIN-07 MUST` Page components with KeepAlive enabled declare with `defineOptions({ name })` a name identical to the route name; a `name` [inferred from the file name](https://cn.vuejs.org/api/options-misc.html#name) in `<script setup>` fails to make caching work on an `index.vue`.
+- `ADMIN-08 SHOULD` Before leaving a page, closing a tab or switching records, apply a leave confirmation, draft saving or an explicit discard policy to unsaved changes.
+- `ADMIN-09 SHOULD` Give filters, sorting and pagination one source of truth each: reset the page number or cursor when the query conditions change and keep the conditions while paging; write only non-sensitive conditions into the URL when sharing or going back is needed.
+- `ADMIN-10 MUST` Identify table rows by a stable primary key; after a refresh, filter or permission change, recompute the affected selection, expansion, editing and bulk-operation scope.
+- `ADMIN-11 MUST` A replacing list accepts only the response of the current query and page; an appending list merges by the current query and page number or cursor, keeping stale pages, duplicates and disorder out.
+- `ADMIN-12 SHOULD` Distinguish loading, empty results, no permission and request failure; a retryable failure keeps the query conditions.
+- `ADMIN-13 SHOULD` Offer only bulk operations the task needs and the user is authorised for; show the scope and count before a high-impact operation, confirm irreversible ones, and on partial success report per item and retry only the failures that are safe to replay.
+- `ADMIN-14 MUST` Build an independent form each time a record is opened or switched; read-only mode disables writes, and editable mode submits only the fields that may be modified.
+- `ADMIN-15 MUST` Keep the input when a save fails and map server field errors; on success update from the server result, and on a failed optimistic update follow `STATE-05`.
+- `ADMIN-16 MUST` Handle credentials, response structure and errors uniformly in the request layer and offer domain operations to pages; recognise session expiry by the auth contract and surface a 403 for insufficient permission directly.
+- `ADMIN-17 MUST` Merge concurrent refreshes of the same session into one, and skip the refresh interceptor for the refresh call; clear the login state for an expired session and let late results act only on their original session; replay each original request at most once, and only with a safe replay contract for writes.
+- `ADMIN-18 MUST` Exclude mock implementations from production builds; mock responses for development, testing and demos share types with the real API or validate its structure automatically.
+- `ADMIN-19 SHOULD` Update charts with container size and theme, label data units, distinguish empty results from errors, and load and release them with the component lifecycle.
+- `ADMIN-20 SHOULD` When persisted configuration is upgraded, stay compatible with old formats or verify the migration with fixtures of the old version.

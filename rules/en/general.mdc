@@ -11,13 +11,13 @@ Use uppercase keywords as defined in [BCP 14](https://www.rfc-editor.org/rfc/rfc
 
 ## 1. Module index
 
-Read only the modules relevant to the task; more than one may apply. Cursor loads rules by path or description. Claude Code loads the entry and path-matched rules; read description-only topics through the index. Codex installs the entry in `AGENTS.md`. Invoke skills by description or name. Prefer local links; use the remote fallback if unavailable. Specific rules take precedence without weakening shared confirmation, risk or delivery requirements.
+Read only the modules relevant to the task; more than one may apply. When a relevant module is not already loaded, read it through this index, using the remote fallback only if the local file is unavailable. Invoke skills by description or name. Specific rules take precedence without weakening shared confirmation, risk or delivery requirements.
 
 | Task | Module | Remote fallback |
 |---|---|---|
 | Write, refactor or review a README | Rule [style-readme.mdc](style-readme.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-readme.mdc) |
-| Write, change or review Go | Rule [style-go.mdc](style-go.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-go.mdc) |
-| Write, change or review JavaScript or TypeScript | Rule [style-js-ts.mdc](style-js-ts.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-js-ts.mdc) |
+| Write, change or review Go, or set up its CI gates | Rule [style-go.mdc](style-go.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-go.mdc) |
+| Write, change or review JavaScript, TypeScript or tsconfig | Rule [style-js-ts.mdc](style-js-ts.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-js-ts.mdc) |
 | Write, change or review Vue components | Rule [style-vue.mdc](style-vue.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-vue.mdc) |
 | Write, change or review CSS, Sass or Less | Rule [style-css.mdc](style-css.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-css.mdc) |
 | Handle browser content rendering, external links, credentials or file access | [Web security section](style-web-engineering.mdc#security) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-web-engineering.mdc#security) |
@@ -40,7 +40,7 @@ Read only the modules relevant to the task; more than one may apply. Cursor load
 
 - Check affected entry points, callers and tests to establish the existing contract. Prefer a suitable implementation already in the repository, standard library, platform or installed dependencies.
 - Expose only what callers need; follow the existing structure for simple CRUD and handle unrelated refactoring separately. Enforce business invariants in the domain code that owns the state, and change another aggregate's state only through its public operations. Translate external protocol or vendor models at the boundary; use DTOs only to transfer data across boundaries.
-- After changing a proto, run `./dev-tools.sh tri -r` from the project root if the team's `dev-tools.sh` is present there. Other projects use their own generation command. Inspect the generated changes. If generation fails, report the reason and the outputs that were not regenerated.
+- Do not hand-edit regenerable output: change the source definition (proto, schema or template) and regenerate with the project's command. Inspect the generated changes; if generation fails, report the reason and the outputs that were not regenerated. After changing a proto, run `./dev-tools.sh tri -r` from the project root if the team's `dev-tools.sh` is present there.
 
 ## 4. Changes of plan (CHG)
 
@@ -48,7 +48,7 @@ Read only the modules relevant to the task; more than one may apply. Cursor load
 
 ## 5. Risk management (RISK)
 
-- `RISK-01 MUST` Identify failures this change could trigger and address them in code, tests, configuration or procedures. Choose controls that fit the failure mode.
+- `RISK-01 MUST` Identify the failures this change could trigger, choose controls for them and implement them in code, tests, configuration or procedures. The table below lists common triggers and example controls.
 
 | Trigger | Example controls |
 |---|---|

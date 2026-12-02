@@ -11,13 +11,13 @@ alwaysApply: true
 
 ## 1. 模块索引
 
-只读当前任务命中的模块，可多选。Cursor 按文件或描述加载；Claude Code 加载入口和匹配路径的规则，纯描述专题从索引读取；Codex 安装入口到 `AGENTS.md`。Skill 按描述或名称调用。本地不可用才读远程备份。具体模块优先，但不放宽通用确认、风险和交付要求。
+只读当前任务命中的模块，可多选；命中的模块尚未加载时按下表读取，本地不存在才读远程版本。Skill 按描述或名称调用。具体模块优先，但不放宽通用确认、风险和交付要求。
 
 | 任务 | 模块 | 本地不存在时 |
 |---|---|---|
 | 编写、重构或审查 README | 规则 [style-readme.mdc](style-readme.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-readme.mdc) |
-| 编写、修改或审查 Go | 规则 [style-go.mdc](style-go.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-go.mdc) |
-| 编写、修改或审查 JS、TS | 规则 [style-js-ts.mdc](style-js-ts.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-ts.mdc) |
+| 编写、修改或审查 Go，或配置其 CI 门禁 | 规则 [style-go.mdc](style-go.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-go.mdc) |
+| 编写、修改或审查 JS、TS 或 tsconfig | 规则 [style-js-ts.mdc](style-js-ts.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-ts.mdc) |
 | 编写、修改或审查 Vue 组件 | 规则 [style-vue.mdc](style-vue.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-vue.mdc) |
 | 编写、修改或审查 CSS、Sass、Less | 规则 [style-css.mdc](style-css.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-css.mdc) |
 | 处理浏览器内容渲染、外链、凭证或文件访问 | [Web 安全章节](style-web-engineering.mdc#security) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-web-engineering.mdc#security) |
@@ -40,7 +40,7 @@ alwaysApply: true
 
 - 从受影响的入口、调用方和测试确认现有契约；先复用本仓库、标准库、平台或已有依赖能满足需求的实现。
 - 接口只暴露调用方需要的能力；简单 CRUD 沿用现有结构，无关重构单独处理。业务不变量由拥有状态的领域代码维护，跨聚合经其公开操作修改；外部协议或供应商模型在边界转换，DTO 仅跨边界传输。
-- 修改 proto 后，若项目根目录有团队的 `dev-tools.sh`，在根目录运行 `./dev-tools.sh tri -r`。其他项目使用其约定的生成命令。核对生成差异，命令失败时报告原因和未更新的产物。
+- 可再生成的产物不手改：修改源定义（proto、schema、模板）后用项目约定的命令重新生成，核对生成差异，命令失败时报告原因和未更新的产物。修改 proto 后，若项目根目录有团队的 `dev-tools.sh`，在根目录运行 `./dev-tools.sh tri -r`。
 
 ## 4. 方案变化（CHG）
 
