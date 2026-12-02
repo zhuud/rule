@@ -75,6 +75,7 @@ alwaysApply: false
 - `ABST-04 MUST` 已有 `ctx` 时一路传到阻塞调用，并用带 Context 的变体（如 `QueryContext`、`http.NewRequestWithContext`）；调用链中途不新建 `context.Background()` / `context.TODO()`。
 - `ABST-05 MUST` 请求结束后仍要继续的任务不直接用请求的 `ctx`：用 `context.WithoutCancel(ctx)` 保留 trace 等元数据，或从长生命周期所有者的 Context 派生，并另设超时或取消。
 - `ABST-06 MUST` Gin handler 向下游传 `c.Request.Context()`，不把 `*gin.Context` 当 `context.Context` 传：未开启 `ContextWithFallback` 时它不传播取消和截止时间，且请求结束后对象会被复用。
+- `ABST-07 SHOULD` 类型对外承诺实现某接口而包内没有会被编译器检查的赋值或传参时，在适配器旁写 `var _ http.Handler = (*Handler)(nil)`，接口或方法签名变化时在编译期暴露。
 
 ## 7. 并发与所有权（CONC）
 

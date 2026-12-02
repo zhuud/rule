@@ -75,6 +75,7 @@ These rules bind handwritten code only and never override an existing public API
 - `ABST-04 MUST` When a `ctx` is in hand, pass it all the way to the blocking call and use the Context-taking variant (such as `QueryContext` or `http.NewRequestWithContext`); do not create a fresh `context.Background()` / `context.TODO()` midway down the call chain.
 - `ABST-05 MUST` Do not run work that must continue after the request ends directly on the request's `ctx`: use `context.WithoutCancel(ctx)` to keep the trace and other metadata, or derive from a long-lived owner's Context, and give the work its own timeout or cancellation.
 - `ABST-06 MUST` In a Gin handler, pass `c.Request.Context()` downstream instead of handing the `*gin.Context` over as a `context.Context`: without `ContextWithFallback` it propagates neither cancellation nor deadlines, and the object is reused once the request ends.
+- `ABST-07 SHOULD` When a type is meant to satisfy an interface but nothing in the package assigns or passes it in a way the compiler checks, declare `var _ http.Handler = (*Handler)(nil)` next to the adapter so that a change to the interface or method signature fails to compile.
 
 ## 7. Concurrency and ownership (CONC)
 

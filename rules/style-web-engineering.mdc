@@ -26,7 +26,7 @@ alwaysApply: false
 
 ## 质量与 CI <a id="quality"></a>
 
-- `BASE-07 SHOULD` Vue 3 + TS 项目启用严格类型检查，沿用覆盖脚本、SFC 和样式的项目 lint 配置。
+- `BASE-07 SHOULD` Vue 3 + TS 项目沿用同时覆盖脚本、SFC 和样式的 lint 配置；tsconfig 的严格选项见 `BASE-05`。
 - `BASE-08 MUST` CI 执行项目适用的 lint、单测、类型检查和生产构建，任一失败即阻止合并；Vite [只转译 TS](https://vite.dev/guide/features.html#transpile-only)，SFC 类型检查用 `vue-tsc`。
 - `BASE-09 SHOULD` 跨包修改先用 workspace 现有脚本检查受影响包，合并前运行根级检查。
 - `QA-10 SHOULD` 优化前以 profile、构建分析或实测指标定位瓶颈，改后按相同页面、数据量和条件复测；后台优先测表格首屏和关键操作，对外页面按移动端、桌面端看真实访问 p75：`LCP ≤ 2.5 s`、`INP ≤ 200 ms`、`CLS ≤ 0.1`（[Web Vitals](https://web.dev/articles/vitals)），实测样本不足时只报告实验室回归结果。

@@ -26,7 +26,7 @@ Depends on: [general rules](general.mdc) (if missing, read the [remote copy](htt
 
 ## Quality and CI <a id="quality"></a>
 
-- `BASE-07 SHOULD` Enable strict type checking in Vue 3 + TS projects and keep to the project lint configuration that covers scripts, SFCs and styles.
+- `BASE-07 SHOULD` In a Vue 3 + TS project, keep to a lint configuration that covers scripts, SFCs and styles together; the strict tsconfig options are `BASE-05`.
 - `BASE-08 MUST` CI runs the lint, unit tests, type check and production build that apply to the project, and any failure blocks the merge; Vite [only transpiles TS](https://vite.dev/guide/features.html#transpile-only), so type-check SFCs with `vue-tsc`.
 - `BASE-09 SHOULD` For a cross-package change, check the affected packages with the workspace's existing scripts first and run the root-level checks before merging.
 - `QA-10 SHOULD` Before optimising, locate the bottleneck with a profile, a bundle analysis or measured metrics, and re-measure after the change on the same page, data volume and conditions; for admin pages measure the first screen of tables and the key operations, and for public pages look at real-visit p75 on mobile and desktop: `LCP ≤ 2.5 s`, `INP ≤ 200 ms`, `CLS ≤ 0.1` ([Web Vitals](https://web.dev/articles/vitals)). Report only lab regressions when field samples are insufficient.
