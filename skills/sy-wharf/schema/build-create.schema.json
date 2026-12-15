@@ -1,0 +1,226 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "sy-wharf / build-create（成功与失败共用：失败时 ok=false，并带同名字段）",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ok",
+    "code",
+    "outcome",
+    "verified",
+    "steps",
+    "preview"
+  ],
+  "properties": {
+    "ok": {
+      "const": true
+    },
+    "code": {
+      "type": "string",
+      "pattern": "^WHARF_"
+    },
+    "preview": {
+      "type": "boolean"
+    },
+    "outcome": {
+      "enum": [
+        "not_submitted",
+        "unknown",
+        "rejected",
+        "succeeded",
+        "partial"
+      ]
+    },
+    "verified": {
+      "type": "boolean"
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "outcome"
+        ],
+        "properties": {
+          "outcome": {
+            "enum": [
+              "not_submitted",
+              "succeeded",
+              "failed",
+              "rejected",
+              "unknown",
+              "skipped"
+            ]
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "instance": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deploy_id": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "workorder_id": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "workorder_status": {
+            "type": "string"
+          },
+          "observed_status": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "submission_verified": {
+            "type": "boolean"
+          },
+          "deployment_submitted": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "plan": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "application",
+            "user",
+            "version",
+            "pipeline",
+            "remark",
+            "auto_deploy",
+            "eligible",
+            "reasons",
+            "plan_id"
+          ],
+          "properties": {
+            "application": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "business",
+                "app",
+                "name",
+                "repository"
+              ],
+              "properties": {
+                "business": {
+                  "type": "string"
+                },
+                "app": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "repository": {
+                  "type": "string"
+                }
+              }
+            },
+            "user": {
+              "type": "string"
+            },
+            "version": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "branch",
+                "commit_id",
+                "tag"
+              ],
+              "properties": {
+                "branch": {
+                  "type": "string"
+                },
+                "commit_id": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{40}([a-f0-9]{24})?$"
+                },
+                "tag": {
+                  "type": "string"
+                }
+              }
+            },
+            "pipeline": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "kind",
+                "name",
+                "tag",
+                "configuration_id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "kind": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "tag": {
+                  "type": "string"
+                },
+                "configuration_id": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              }
+            },
+            "remark": {
+              "type": "string"
+            },
+            "auto_deploy": {
+              "const": false
+            },
+            "eligible": {
+              "type": "boolean"
+            },
+            "reasons": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "plan_id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        }
+      ]
+    },
+    "build_id": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "build": {
+      "type": [
+        "object",
+        "null"
+      ]
+    }
+  }
+}

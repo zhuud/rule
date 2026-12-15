@@ -31,7 +31,7 @@ alwaysApply: false
 
 - `NAME-01 MUST NOT` 新建杂物包（`util`、`common`、`misc`、`helper`、`lib` 等），或只用来收纳接口、类型定义的 `api`、`types`；包名说明它提供的能力。
 - `NAME-02 MUST NOT`〔lint〕导出名重复包名：写 `user.Service`，不写 `user.UserService`。
-- `NAME-03 MUST`〔lint〕自定义标识符里的缩写整体同大小写（`JSONDecoder`、`httpClient`），唯独 ID 写 `Id`（`userId`、`UserId`，独立的未导出名写 `id`）；外部接口方法和协议键保留原拼写。
+- `NAME-03 MUST`〔lint〕自定义标识符里的缩写整体同大小写（`JSONDecoder`、`httpClient`），唯独 ID 写 `Id`（`userId`、`UserId`，独立的未导出名写 `id`）；现有 lint 无法区分 `Id` 和 `ID`，由代码评审核对；外部接口方法和协议键保留原拼写。
 - `NAME-04 MUST NOT` 给普通 getter 加 `Get` 前缀；会阻塞或可能失败的读取用 `Fetch`、`Load`、`Compute`。
 - `NAME-05 MUST` 枚举的零值不表示有效业务值：从 `iota + 1` 开始，或把 0 留给 `Unspecified` / `Unknown`；零值就是 godoc 写明的默认行为时除外。
 - `NAME-06 MUST` 参数和跨语句的局部变量用完整角色名；接收者、循环索引和 `n`、`ok`、`ctx`、`err`、`buf`、`mu`、`d` 等惯用短名除外。固定角色名：选项 `options ...Option` / `option`，配置闭包 `config`，被包装的下游 `next`。
@@ -111,7 +111,7 @@ alwaysApply: false
 - `FLOW-02 MUST` 写入路径上的 `Close` / `Flush` 错误要检查并返回，不能只 `defer f.Close()`；已有主错误时不覆盖它，可用 `errors.Join` 合并。
 - `FLOW-03 MUST NOT` 在循环体里用 `defer` 释放每次迭代的资源；把单次迭代抽成函数，或在迭代末尾显式释放。
 - `FLOW-04 MUST` 遍历 `*sql.Rows` 后检查 `rows.Err()`：`Next` 返回 false 也可能是中途出错。
-- `FLOW-05 MUST` 开启事务后立即 `defer tx.Rollback()`，事务内的读写只走 `tx`（ORM 的事务句柄同理）；此时再调用 `db` 的方法会跑在事务之外，还可能死锁。
+- `FLOW-05 MUST` 事务成功开启后立即用 `defer` 登记兜底回滚。检查 `tx.Rollback()` 的返回值：`sql.ErrTxDone` 表示事务已结束，可忽略；记录其他回滚错误，不得覆盖原错误。事务内所有操作只用 `tx` 或 ORM 事务句柄；调用 `db` 会绕过事务，还可能死锁。
 
 ## 10. 测试（TEST）
 

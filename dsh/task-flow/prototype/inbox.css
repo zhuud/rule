@@ -1,0 +1,89 @@
+.demo-inbox .inbox-desk {
+  display: grid;
+  grid-template-columns: minmax(258px, .8fr) minmax(0, 1.5fr);
+  align-items: start;
+  gap: clamp(15px, 2.4vw, 36px);
+  padding-top: 6px;
+}
+.demo-inbox .inbox-queue { min-width: 0; }
+.inbox-queue-heading, .inbox-entry-meta, .inbox-review-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.inbox-queue-heading { min-height: 32px; margin-bottom: 7px; }
+.inbox-queue-heading h2 { font-size: 17px; }
+.inbox-queue-heading span, .inbox-entry-meta, .inbox-review-meta { font-size: 12px; color: var(--demo-muted); }
+.inbox-tabs { display: flex; gap: 3px; margin-bottom: 8px; padding: 3px; border-radius: 9px; background: var(--demo-module); }
+.inbox-tabs button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  padding: 6px;
+  color: var(--demo-muted);
+  white-space: nowrap;
+}
+.inbox-tabs button:hover { background: var(--demo-hover); }
+.inbox-tabs button[aria-pressed="true"] { background: var(--demo-surface); border-color: var(--demo-border); color: var(--demo-ink); font-weight: 650; }
+.inbox-tabs button > span { margin-inline-start: 5px; font: 650 12px var(--mono); }
+.inbox-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--demo-border); }
+.inbox-list li { border-bottom: 1px solid var(--demo-border); }
+.inbox-entry {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-height: 89px;
+  padding: 10px 13px;
+  border: 0;
+  border-radius: 2px;
+  text-align: left;
+  background: transparent;
+  color: var(--demo-ink);
+  overflow-wrap: anywhere;
+}
+.inbox-entry strong { font-size: 15px; line-height: 1.5; }
+.inbox-entry:hover { background: var(--demo-hover); }
+.inbox-entry[aria-pressed="true"] { background: var(--demo-tint); }
+.inbox-entry[aria-pressed="true"] .inbox-kind { color: var(--demo-accent); font-weight: 650; }
+.inbox-entry code, .inbox-review-meta code { font: 650 12px var(--mono); }
+.inbox-no-requests { padding-block: 18px; color: var(--demo-muted); }
+.inbox-review {
+  min-width: 0;
+  padding: clamp(15px, 2.4vw, 31px);
+  border: 1px solid var(--demo-border);
+  border-radius: 12px;
+  background: var(--demo-surface);
+  overflow-wrap: anywhere;
+}
+.inbox-review-heading { padding-bottom: 12px; }
+.inbox-review-meta { justify-content: flex-start; }
+.inbox-review-heading h2, .inbox-no-selection {
+  font: 650 clamp(20px, 1.75vw, 25px)/1.35 var(--font);
+}
+.inbox-review-heading h2 { margin-top: 8px; }
+.inbox-review-heading h2:focus { outline: 2px solid var(--demo-accent); outline-offset: 2px; }
+.inbox-detail-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--demo-accent); font-weight: 650; }
+.inbox-review .rd-ix { margin: 0; border-radius: 10px; }
+.inbox-review .rd-ix.pending { border-color: var(--amber-line); box-shadow: none; }
+.inbox-review .rd-ix .ix-h { min-height: 44px; background: var(--demo-module); }
+.inbox-review .rd-ix.pending .ix-h { background: var(--demo-warn-tint); }
+.inbox-review .rd-copy { font-size: 14px; }
+.inbox-review .btn.primary { background: var(--demo-primary); border-color: var(--demo-primary); color: var(--demo-primary-text); }
+.inbox-review .btn.primary:hover { background: var(--demo-primary-hover); }
+.inbox-schedule { margin-top: 18px; border-top: 1px solid var(--demo-border); }
+.inbox-schedule summary { min-height: 44px; padding-block: 10px; cursor: pointer; }
+.inbox-schedule summary > span { margin-inline-start: 12px; color: var(--demo-muted); font-size: 12px; }
+.inbox-schedule ol { margin: 0; padding: 0; list-style: none; }
+.inbox-schedule li { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: baseline; border-top: 1px solid var(--demo-border); }
+.inbox-schedule time { color: var(--demo-muted); font: 650 12px var(--mono); }
+.inbox-schedule time small { display: block; color: var(--demo-accent); font-size: 11px; }
+.inbox-zone { display: flex; gap: 8px; align-items: center; padding-block: 6px; color: var(--demo-muted); font-size: 12px; }
+.inbox-schedule a { display: flex; align-items: center; min-height: 44px; padding-block: 6px; color: var(--demo-accent); }
+@media (max-width: 700px) {
+  .demo-inbox .inbox-desk { grid-template-columns: minmax(0, 1fr); }
+  .inbox-entry { min-height: 72px; }
+  .inbox-review .ix-h { flex-wrap: wrap; }
+}

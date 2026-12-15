@@ -1,4 +1,4 @@
-"""Cursor、Codex 与 Claude Code hook 共用的格式化和 lint。"""
+"""Cursor、Codex、Claude Code 与 DeepSeek Harness hook 共用的格式化和 lint。"""
 
 import hashlib
 import json
@@ -15,8 +15,9 @@ RULE_ROOT = Path(__file__).resolve().parent.parent
 STATE_DIR = Path(tempfile.gettempdir()) / "zhuud-rule-hooks"
 EXTRA_PATHS = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/local/go/bin", str(Path.home() / "go" / "bin")]
 GOLANGCI_CONFIGS = [".golangci.yml", ".golangci.yaml", ".golangci.toml", ".golangci.json"]
-SOURCE_SUFFIXES = {".go", ".js", ".jsx", ".ts", ".tsx", ".vue", ".css", ".scss", ".less"}
-JS_SUFFIXES = {".js", ".jsx", ".ts", ".tsx", ".vue"}
+TS_SUFFIXES = {".ts", ".tsx", ".mts", ".cts", ".vue"}
+JS_SUFFIXES = TS_SUFFIXES | {".js", ".jsx", ".mjs", ".cjs"}
+SOURCE_SUFFIXES = JS_SUFFIXES | {".go", ".css", ".scss", ".sass", ".less"}
 MAX_LINES = 60
 LOOP_LIMIT = 3
 
@@ -114,19 +115,50 @@ def clear_files(payload):
     _state_file(payload).with_suffix(".loops").unlink(missing_ok=True)
 
 
+def _patch_paths(text):
+    text = text.partition("\n*** End Patch")[0]
+    headers = r"^\*\*\* (?:Update|Add) File:([^\r\n]+)(?:\r?\n\*\*\* Move to:([^\r\n]+))?"
+    return [destination or source for source, destination in re.findall(headers, text, re.M)]
+
+
+def _shell_outputs(command):
+    # 只识别首行简单命令的字面输出路径，不扫描引号、注释或 heredoc 正文。
+    head = command.partition("\n")[0]
+    if ">" not in head:
+        return []
+    words = r"""(?:[^'"\\`>$#;&|()[\]]|'[^']*'|"(?:[^"\\]|\\.)*"|\\.)*"""
+    target = r"""(?<!<)>>?\s*([\w./+-]+|'[^']+'|"[^"$`\\]+")"""
+    suffix = r"""(?:\s*<<-?\s*[\w'"]+|\s+2>&1)?\s*"""
+    match = re.fullmatch(words + target + suffix, head)
+    return [match.group(1)] if match else []
+
+
 def edited_paths(payload):
     """从补丁、file_path 和 shell 重定向里取出本次改过的源码文件。"""
-    tool_input = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
-    raws = []
-    for key in ("file_path", "filePath", "path"):
-        if isinstance(tool_input.get(key), str):
-            raws.append(tool_input[key])
+    tool_input = payload.get("tool_input")
+    if not isinstance(tool_input, dict):
+        return []
+    name = str(payload.get("tool_name") or "").lower()
     command = tool_input.get("command")
-    if isinstance(command, str):
-        raws += re.findall(r"^\*\*\* (?:Update|Add) File:\s*(.+?)\s*$", command, re.M)
-        raws += re.findall(r">>?\s*([^\s;&|]+)", command)
+    patch = tool_input.get("input")
+    if name in ("", "str_replace_editor") and command in ("create", "str_replace", "insert"):
+        raws = [tool_input.get("path")]
+    elif name in ("write", "edit") or (not name and command is None and patch is None):
+        raws = [tool_input.get(key) for key in ("file_path", "filePath", "path")]
+    elif name in ("", "apply_patch") and isinstance(patch, str):
+        raws = _patch_paths(patch)
+    elif name in ("", "apply_patch", "bash") and isinstance(command, str):
+        if name == "apply_patch" or re.match(r"\s*(?:apply_patch\s*<<|\*\*\* )", command):
+            raws = _patch_paths(command)
+        else:
+            raws = _shell_outputs(command)
+    else:
+        return []
+
     paths = []
     for raw in raws:
+        if not isinstance(raw, str) or not raw.strip():
+            continue
         path = resolve_path(raw, payload)
         if path.suffix in SOURCE_SUFFIXES and path not in paths:
             paths.append(path)
@@ -238,7 +270,7 @@ def eslint_problems(package, paths):
 
 
 def typecheck_problems(package, paths):
-    if not any(path.suffix in {".ts", ".tsx", ".vue"} for path in paths) or not (package / "tsconfig.json").exists():
+    if not any(path.suffix in TS_SUFFIXES for path in paths) or not (package / "tsconfig.json").exists():
         return []
     bin_dir = package / "node_modules" / ".bin"
     checker = next((bin_dir / name for name in ("vue-tsc", "tsc") if (bin_dir / name).exists()), None)

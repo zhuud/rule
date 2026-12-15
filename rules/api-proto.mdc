@@ -12,7 +12,7 @@ alwaysApply: false
 
 - `PROTO-01 MUST` 已发布字段不改编号、类型和名字，不增减 `optional` / `repeated`，不移入或移出 `oneof`；二进制兼容的改动（改名、增减 `optional`、移入新 `oneof`）同样破坏 ProtoJSON 或生成代码。需要变更时新增字段，旧字段按 `PROTO-02` 弃用。
 - `PROTO-02 MUST` 删除字段或枚举值时，先标 `[deprecated = true]` 并保留一个发布周期，删除后 `reserved` 其编号和名字；编号不复用。
-- `PROTO-03 MUST` 破坏性变更（`PROTO-01` 所列改动，删除字段或枚举值，改变含义、单位、默认行为或收紧校验）先按通用规则「需求与澄清」确认，并在 proto 注释标 `BREAKING`。
+- `PROTO-03 MUST` 破坏性变更先按通用规则「需求与澄清」说明变更内容和影响范围，取得用户明确确认后再实施，并在 proto 注释标 `BREAKING`。这包括 `PROTO-01` 所列改动、删除字段或枚举值、改变含义、单位或默认行为、收紧校验。确认不豁免 `PROTO-01`、`PROTO-02` 的兼容和弃用要求。
 - `PROTO-04 SHOULD` 每个方法用专属的 `XxxRequest` / `XxxResponse` 消息，不用 `google.protobuf.Empty`，以便后续加字段。
 - `PROTO-05 SHOULD` 局部更新等需要区分「未传」和零值的场景，用 `FieldMask`（AIP-134）或给标量字段加 proto3 `optional`，不用零值判断是否传入。
 - `PROTO-06 SHOULD` 给响应里的枚举加值前，核对调用方对未识别的值有默认处理（ProtoJSON 解析默认拒绝未知枚举名）；预期会扩充的枚举在注释写明，调用方按开放集合处理。

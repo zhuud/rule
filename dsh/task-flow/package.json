@@ -1,0 +1,54 @@
+{
+  "name": "@local/dsh-task-flow",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "DSH task-flow plugin: host ledger on PostgreSQL, browser panel, DSH session executor.",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client",
+    "cordis.patch.yml",
+    "src",
+    "schema",
+    "migrations",
+    "docker"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "db:up": "docker compose -f docker/compose.yml up -d --wait",
+    "db:down": "docker compose -f docker/compose.yml down -v"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  },
+  "peerDependencies": {
+    "react": "^18.2.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "pg": "^8.16.0"
+  }
+}

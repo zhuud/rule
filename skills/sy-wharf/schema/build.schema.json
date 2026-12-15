@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "sy-wharf / build（成功与失败共用：失败时 ok=false 并带同一 code 空间）",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ok",
+    "code",
+    "preview",
+    "outcome",
+    "plan",
+    "pipeline",
+    "submission",
+    "final",
+    "verified",
+    "steps"
+  ],
+  "properties": {
+    "ok": {
+      "const": true
+    },
+    "code": {
+      "enum": [
+        "WHARF_BUILD_PREVIEWED",
+        "WHARF_BUILD_SUBMITTED",
+        "WHARF_BUILD_UNAVAILABLE",
+        "WHARF_BUILD_PREFLIGHT_FAILED",
+        "WHARF_BUILD_UNCERTAIN",
+        "WHARF_BUILD_REJECTED",
+        "WHARF_BUILD_UNVERIFIED",
+        "WHARF_BUILD_FAILED",
+        "WHARF_BUILD_WAIT_INCOMPLETE",
+        "WHARF_BUILD_STATUS_UNVERIFIED",
+        "AMBIGUOUS"
+      ]
+    },
+    "preview": {
+      "type": "boolean"
+    },
+    "outcome": {
+      "enum": [
+        "not_submitted",
+        "unknown",
+        "rejected",
+        "succeeded",
+        "partial"
+      ]
+    },
+    "verified": {
+      "type": "boolean"
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/step"
+      }
+    },
+    "plan": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object"
+        }
+      ]
+    },
+    "pipeline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "submission": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome"
+          ]
+        }
+      ]
+    },
+    "final": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "finished",
+            "succeeded"
+          ]
+        }
+      ]
+    }
+  },
+  "definitions": {
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcome"
+      ],
+      "properties": {
+        "outcome": {
+          "enum": [
+            "not_submitted",
+            "succeeded",
+            "rejected",
+            "unknown"
+          ]
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "instance": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "deploy_id": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

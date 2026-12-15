@@ -1,0 +1,269 @@
+.demo-board .board-workspace {
+  color: var(--demo-ink);
+}
+
+.demo-board :where(.board-caption, .board-lane-title, .board-task-meta, .board-task-context, .board-task-foot) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.demo-board .board-caption {
+  min-height: 48px;
+  margin-block: 4px 6px;
+}
+
+.demo-board .board-caption p {
+  margin: 0;
+  color: var(--demo-muted);
+  font-size: 14px;
+}
+
+.demo-board .board-inbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--demo-warn);
+  font-weight: 650;
+}
+
+.demo-board .board-inbox i {
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+.demo-board .board-inbox b,
+.demo-board .board-lane-title span {
+  font: 650 12px/1.4 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.demo-board .board-scroll-hint {
+  display: none;
+  margin: 0 0 8px;
+  color: var(--demo-muted);
+  font-size: 12px;
+}
+
+.demo-board .board-columns {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(172px, 1fr));
+  align-items: start;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 2px 2px 14px;
+  scroll-padding: 2px;
+}
+
+.demo-board .board-lane {
+  --board-lane-tone: var(--demo-muted);
+  --board-lane-tint: var(--demo-side-active);
+  background: var(--demo-module);
+  border: 1px solid var(--demo-border);
+  border-radius: 10px;
+  min-width: 0;
+  min-height: 198px;
+  padding: 0 7px 7px;
+}
+
+.demo-board .board-lane[data-lane="pending"] {
+  --board-lane-tone: var(--demo-warn);
+  --board-lane-tint: var(--demo-warn-tint);
+}
+
+.demo-board .board-lane[data-lane="running"] {
+  --board-lane-tone: var(--demo-accent);
+  --board-lane-tint: var(--demo-tint);
+}
+
+.demo-board .board-lane[data-lane="done"] {
+  --board-lane-tone: var(--demo-success);
+  --board-lane-tint: var(--demo-success-tint);
+}
+
+.demo-board .board-lane[data-lane="failed"] {
+  --board-lane-tone: var(--demo-error);
+  --board-lane-tint: var(--demo-error-tint);
+}
+
+.demo-board .board-lane-title {
+  justify-content: flex-start;
+  min-height: 46px;
+  margin: 0;
+  padding: 0 4px;
+  color: var(--board-lane-tone);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.demo-board .board-lane-title i {
+  width: 8px;
+  height: 8px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+.demo-board [data-lane="running"] .board-lane-title i {
+  background: currentColor;
+}
+
+.demo-board .board-lane-title span {
+  min-width: 20px;
+  margin-left: auto;
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: var(--board-lane-tint);
+  text-align: center;
+}
+
+.demo-board .board-lane ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demo-board .board-task {
+  display: grid;
+  align-content: start;
+  justify-items: stretch;
+  gap: 5px;
+  min-height: 120px;
+  padding: 9px;
+  border: 1px solid var(--demo-border);
+  border-radius: 8px;
+  background: var(--demo-surface);
+  color: var(--demo-ink);
+}
+
+.demo-board .board-task:hover {
+  border-color: var(--board-lane-tone);
+  text-decoration: none;
+}
+
+.demo-board .board-task:hover .board-task-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.demo-board :where(.board-task, .board-inbox, .board-columns):focus-visible {
+  outline: 2px solid var(--demo-focus);
+  outline-offset: 2px;
+}
+
+.demo-board .board-task-meta,
+.demo-board .board-task-foot {
+  min-width: 0;
+  color: var(--demo-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.demo-board .board-task-meta span + span {
+  flex: none;
+}
+
+.demo-board .board-item-id,
+.demo-board .board-owner,
+.demo-board .board-relation {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.demo-board .board-item-id,
+.demo-board .board-progress {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.demo-board .board-task-title {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+
+.demo-board .board-task-state {
+  justify-self: start;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--board-lane-tint);
+  color: var(--board-lane-tone);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.demo-board .board-relation { color: var(--demo-muted); font-size: 12px; }
+.demo-board .board-owner > span { margin-inline-start: 3px; font-variant-numeric: tabular-nums; }
+
+.demo-board .board-task-state[data-tone="waiting"] {
+  background: var(--demo-warn-tint);
+  color: var(--demo-warn);
+}
+
+.demo-board .board-task-state[data-tone="blocked"] {
+  background: var(--demo-error-tint);
+  color: var(--demo-error);
+}
+
+.demo-board .board-task-foot {
+  border-top: 1px solid var(--demo-border);
+  margin-top: 1px;
+  padding-top: 6px;
+}
+
+.demo-board .board-progress {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.demo-board .board-progress progress {
+  appearance: none;
+  width: 28px;
+  height: 4px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px;
+  background: var(--demo-side-active);
+  accent-color: var(--board-lane-tone);
+}
+
+.demo-board .board-progress progress::-webkit-progress-bar { background: var(--demo-side-active); }
+.demo-board .board-progress progress::-webkit-progress-value { background: var(--board-lane-tone); }
+.demo-board .board-progress progress::-moz-progress-bar { background: var(--board-lane-tone); }
+
+.demo-board .board-empty,
+.demo-board .board-no-results {
+  margin: 0;
+  padding: 13px 7px;
+  color: var(--demo-muted);
+  font-size: 14px;
+}
+
+.demo-board .board-no-results {
+  padding: 24px 14px;
+  border: 1px dashed var(--demo-border);
+}
+
+@media (max-width: 1100px) {
+  .demo-board .board-scroll-hint { display: block; }
+}
+
+@media (max-width: 640px) {
+  .demo-board .board-columns {
+    grid-template-columns: repeat(5, minmax(190px, 79%));
+    scroll-snap-type: x proximity;
+  }
+
+  .demo-board .board-lane { scroll-snap-align: start; }
+  .demo-board .board-task-title { font-size: 16px; }
+}

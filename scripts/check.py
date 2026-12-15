@@ -48,23 +48,54 @@ def strip_code(text):
     return re.sub(r"^```.*?^```", "", text, flags=re.M | re.S)
 
 
+def link_path(path, target):
+    name = target.split("#")[0]
+    if name.startswith(REMOTE):
+        return ROOT / name[len(REMOTE):]
+    if not name or name.startswith(("http://", "https://", "mailto:")):
+        return None
+    return path.parent / name
+
+
 def check_links(path, text):
-    for target in LINK.findall(strip_code(text)):
-        if target.startswith(REMOTE):
-            if not (ROOT / target[len(REMOTE):].split("#")[0]).exists():
-                errors.append(f"{path}: 远程链接指向仓库中不存在的文件 {target}")
-        elif target.startswith(("http://", "https://", "#", "mailto:")):
+    text = strip_code(text)
+    targets = LINK.findall(text)
+    if path.name == "SKILL.md":
+        targets.extend(re.findall(r"`(bin/[\w.-]+)`", text))
+    for target in dict.fromkeys(targets):
+        dest = link_path(path, target)
+        if dest is None:
             continue
-        elif not (path.parent / target.split("#")[0]).exists():
-            errors.append(f"{path}: 相对链接不存在 {target}")
+        if path.name == "SKILL.md" and target.startswith("bin/"):
+            if not dest.is_file() or not dest.stat().st_mode & 0o111:
+                errors.append(f"{path.relative_to(ROOT)}: 命令入口不存在或不可执行 {target}")
+        elif not dest.exists():
+            reason = "远程链接指向仓库中不存在的文件" if target.startswith(REMOTE) else "相对链接不存在"
+            errors.append(f"{path}: {reason} {target}")
 
 
-def check_index(entry, rules, skills):
+def check_index(entry, rules):
     if not entry.exists():
         errors.append(f"{entry.relative_to(ROOT)}: 入口规则不存在")
         return
-    targets = {(entry.parent / t).resolve() for t in LINK.findall(entry.read_text())}
-    for path in rules + skills:
+    text = strip_code(entry.read_text())
+    index = re.search(r"^## [^\n]*(?:模块索引|Module index)\s*$.*?(?=^## |\Z)", text, re.M | re.S)
+    if index:
+        text = index.group()
+    for name in sorted(set(re.findall(r"`([a-z0-9-]+)`", text))):
+        if (ROOT / "skills" / name / "SKILL.md").is_file():
+            errors.append(f"{entry.relative_to(ROOT)}: Skill 不应登记到模块索引 {name}")
+    targets = set()
+    for target in LINK.findall(text):
+        dest = link_path(entry, target)
+        if dest is None:
+            continue
+        path = dest.resolve()
+        if ROOT / "skills" in path.parents:
+            errors.append(f"{entry.relative_to(ROOT)}: Skill 不应登记到模块索引 {target}")
+        elif not target.startswith(REMOTE):
+            targets.add(path)
+    for path in rules:
         if path != entry and path.resolve() not in targets:
             errors.append(f"{path.relative_to(ROOT)}: 未登记到 {entry.relative_to(ROOT)} 模块索引")
 
@@ -102,11 +133,21 @@ def check_english_rules(rules, english):
 def main():
     rules = sorted(ROOT.glob("rules/*.mdc"))
     english = sorted(ROOT.glob("rules/en/*.mdc"))
-    skills = sorted(ROOT.glob("skills/*/SKILL.md"))
+    skill_dirs = sorted(p for p in ROOT.glob("skills/*") if p.is_dir() and not p.name.startswith("."))
+    if not skill_dirs:
+        errors.append("skills/: 未找到 Skill 目录")
+    skills = []
+    for directory in skill_dirs:
+        path = directory / "SKILL.md"
+        if path.is_file():
+            skills.append(path)
+        else:
+            errors.append(f"{path.relative_to(ROOT)}: 缺少 Skill 入口文件")
     readme = ROOT / "README.md"
     if not readme.exists():
         errors.append("README.md: 项目说明不存在")
-    docs = rules + english + sorted(ROOT.glob("skills/*/*.md")) + [ROOT / "AGENTS.md", readme]
+    skill_docs = sorted(p for directory in skill_dirs for p in directory.glob("*.md") if p.is_file())
+    docs = rules + english + skill_docs + [ROOT / "AGENTS.md", readme]
 
     for path in rules:
         text = path.read_text()
@@ -138,8 +179,8 @@ def main():
         if len(text.splitlines()) > SKILL_MAX_LINES:
             errors.append(f"{path.relative_to(ROOT)}: 超过 {SKILL_MAX_LINES} 行")
 
-    check_index(ROOT / "rules/general.mdc", rules, skills)
-    check_index(ROOT / "rules/en/general.mdc", english, skills)
+    check_index(ROOT / "rules/general.mdc", rules)
+    check_index(ROOT / "rules/en/general.mdc", english)
     check_english_rules(rules, english)
     check_lint_tags(rules)
 

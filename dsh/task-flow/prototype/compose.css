@@ -1,0 +1,70 @@
+#dialog:has(#tf-compose) { width: min(724px, 96vw); }
+#dialog:has(#tf-compose) > header { padding-block: 13px; }
+#dialog-body:has(#tf-compose) { padding: 0; }
+#tf-compose { --cf-ink: #253f43; color: var(--fg); background: white; padding: 0 24px; }
+#tf-compose [hidden] { display: none !important; }
+.cf-kicker { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 0; padding: 11px 0 12px; font-size: 12px; color: #34575c; border-bottom: 1px solid var(--line); }
+.cf-kicker i { width: 7px; height: 7px; border-radius: 50%; background: #447568; }
+.cf-kicker span, .cf-note, .cf-field small, .cf-rule small { color: var(--fg2); }
+.cf-kicker span { padding-inline-start: 5px; }
+.cf-section { border-bottom: 1px solid var(--line); }
+.cf-section > summary, .cf-inner > summary { display: flex; gap: 8px; align-items: center; min-height: 41px; padding: 5px 0; cursor: pointer; list-style: none; }
+.cf-section > summary::-webkit-details-marker, .cf-inner > summary::-webkit-details-marker { display: none; }
+.cf-section > summary::before, .cf-inner > summary::before { content: ''; width: 6px; height: 6px; flex: 0 0 6px; margin: 0 5px 0 2px; border: solid #667078; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+.cf-section[open] > summary::before, .cf-inner[open] > summary::before { transform: rotate(45deg); }
+.cf-section summary:focus-visible { outline: 2px solid #366a79; outline-offset: 1px; }
+.cf-section > summary strong { font-size: 15px; }
+.cf-section > summary small, .cf-inner > summary small { color: var(--fg2); margin-left: auto; text-align: right; overflow-wrap: anywhere; }
+.cf-body { display: grid; gap: 11px; padding: 0 0 15px 20px; }
+.cf-field { display: grid; gap: 4px; min-width: 0; font-size: 13px; font-weight: 570; }
+.cf-field > small, .cf-note, .cf-rule small { font-size: 12px; line-height: 1.55; font-weight: 400; }
+.cf-note { margin: 0; }
+.cf-req { color: #a33338; }
+#tf-compose :is(.input,.select) { width: 100%; max-width: 100%; min-width: 0; height: 36px; padding: 5px 10px; border: 1px solid #cbd1d5; border-radius: 7px; background-color: white; font-size: 14px; font-weight: 400; color: var(--fg); }
+#tf-compose .cf-area { display: block; height: auto; resize: vertical; min-height: 55px; line-height: 1.45; }
+#tf-compose :is(.input,.select):focus { outline: 2px solid #527f8b; outline-offset: 1px; }
+#tf-compose [aria-invalid=true] { border-color: #ae3b41; }
+#tf-compose select:disabled { background-color: #eef0f1; color: #5c6064; }
+.cf-two { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; align-items: start; }
+.cf-actions, .cf-checks, .cf-files { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cf-btn { justify-self: start; min-height: 32px; border: 1px solid #cbd1d5; border-radius: 7px; background: #fff; padding: 4px 11px; font-size: 13px; font-weight: 580; }
+.cf-btn:hover { background: #f0f3f4; }
+.cf-btn.cf-primary { color: white; background: var(--cf-ink); border-color: var(--cf-ink); }
+.cf-btn.cf-primary:hover { background: #152e32; }
+.cf-link { border: 0; color: var(--fg2); }
+.cf-sub, .cf-naked { min-inline-size: 0; margin: 0; display: grid; gap: 10px; }
+.cf-sub { border: 1px solid #d5dce0; padding: 10px 12px 13px; border-radius: 10px; background: #f7f9f9; }
+.cf-sub legend { color: #4a6266; font-size: 12px; padding: 0 4px; }
+.cf-naked { padding: 0; border: 0; }
+.cf-check { display: inline-flex; align-items: center; gap: 6px; min-height: 31px; width: fit-content; max-width: 100%; font-weight: 450; overflow-wrap: anywhere; }
+.cf-checks .cf-check { border: 1px solid #d9dee0; border-radius: 6px; padding: 2px 7px; background: #fff; }
+#tf-compose input[type=checkbox] { accent-color: var(--cf-ink); }
+.cf-inner { border: 1px solid #d9dee0; border-radius: 7px; padding: 0 9px; background: #fff; }
+.cf-inner[open] { padding-bottom: 8px; }
+.cf-inner > summary { font-size: 13px; font-weight: 600; min-height: 36px; }
+.cf-rules { margin-block: 6px; }
+.cf-rule { display: grid; grid-template-columns: 1fr 115px; align-items: center; gap: 7px; border-top: 1px solid var(--line); padding: 6px 0; }
+.cf-rule small { display: block; }
+.cf-tagrow { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 6px; align-items: end; margin: 3px 0 7px; }
+.cf-attach { align-items: end; }
+.cf-attach label { flex: 1 1 175px; }
+.cf-file { display: inline-flex; gap: 4px; align-items: center; max-width: 100%; overflow-wrap: anywhere; border-radius: 5px; background: var(--sub); padding: 2px 6px; font-size: 13px; }
+.cf-file button { border: 0; background: transparent; font-size: 16px; }
+.cf-files:empty { display: none; }
+.cf-preview, .cf-banner { background: #edf3f3; color: #34565a; border: 1px solid #d4dfdf; padding: 8px 10px; border-radius: 7px; font-size: 13px; margin: 0; }
+.cf-preview dl { display: grid; grid-template-columns: 77px 1fr; gap: 3px 8px; margin: 7px 0; }
+.cf-preview dd { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.cf-footer { position: sticky; z-index: 1; bottom: 0; margin-inline: -24px; padding: 10px 24px; display: flex; align-items: center; gap: 7px; background: white; box-shadow: 0 -1px 0 var(--line); }
+.cf-status { margin-right: auto; font-size: 12px; color: #34565a; overflow-wrap: anywhere; }
+#tf-compose:has([aria-invalid=true]) .cf-status { color: #963c37; }
+@media(max-width:550px) {
+  #tf-compose { padding-inline: 12px; }
+  #dialog:has(#tf-compose) > header { padding: 10px 13px; }
+  .cf-kicker { gap: 4px; }
+  .cf-body { padding-left: 4px; }
+  .cf-two, .cf-tagrow { grid-template-columns: minmax(0,1fr); }
+  .cf-tagrow { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  .cf-section > summary small { max-width: 58%; }
+  .cf-footer { margin-inline: -12px; padding-inline: 12px; }
+  .cf-footer button { flex: none; }
+}

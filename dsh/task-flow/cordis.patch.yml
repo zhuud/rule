@@ -1,0 +1,3 @@
+- insert:
+    - id: local-task-flow
+      name: '@local/dsh-task-flow'

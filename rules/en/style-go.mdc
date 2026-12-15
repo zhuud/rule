@@ -31,7 +31,7 @@ These rules bind handwritten code only and never override an existing public API
 
 - `NAME-01 MUST NOT` create grab-bag packages (`util`, `common`, `misc`, `helper`, `lib` and the like), or `api` / `types` packages that only collect interfaces and type definitions; a package name says what the package provides.
 - `NAME-02 MUST NOT`〔lint〕 repeat the package name in an exported name: write `user.Service`, not `user.UserService`.
-- `NAME-03 MUST`〔lint〕 Keep an initialism in an identifier you define in one case throughout (`JSONDecoder`, `httpClient`), except ID, which is spelled `Id` (`userId`, `UserId`; a standalone unexported name is `id`). External interface methods and protocol keys keep their original spelling.
+- `NAME-03 MUST`〔lint〕 Use a single case for each initialism in identifiers you define (`JSONDecoder`, `httpClient`), except for `Id` (`userId`, `UserId`; `id` when unexported and standalone); check `Id` vs. `ID` in code review because the current linter cannot distinguish them; preserve the spelling of external interface methods and protocol keys.
 - `NAME-04 MUST NOT` prefix an ordinary getter with `Get`; use `Fetch`, `Load` or `Compute` for a read that blocks or can fail.
 - `NAME-05 MUST` Never let an enum's zero value stand for a valid business value: start at `iota + 1`, or reserve 0 for `Unspecified` / `Unknown`. The exception is a zero value that is the default behavior documented in godoc.
 - `NAME-06 MUST` Use full role names for parameters and for locals that live across statements; receivers, loop indices and idiomatic short names such as `n`, `ok`, `ctx`, `err`, `buf`, `mu` and `d` are exempt. Fixed role names: `options ...Option` / `option` for options, `config` for a configuration closure, `next` for the wrapped downstream.
@@ -111,7 +111,7 @@ These rules bind handwritten code only and never override an existing public API
 - `FLOW-02 MUST` Check and return `Close` / `Flush` errors on a write path rather than only `defer f.Close()`; when there is already a primary error, do not overwrite it (`errors.Join` can combine them).
 - `FLOW-03 MUST NOT` use `defer` in a loop body to release per-iteration resources; extract one iteration into a function, or release explicitly at the end of the iteration.
 - `FLOW-04 MUST` Check `rows.Err()` after iterating over `*sql.Rows`: `Next` returning false may also mean the iteration failed midway.
-- `FLOW-05 MUST` `defer tx.Rollback()` right after beginning a transaction, and do every read and write inside it through `tx` only (likewise for an ORM's transaction handle); a `db` method called at that point runs outside the transaction and may deadlock.
+- `FLOW-05 MUST` Use `defer` to register a fallback rollback as soon as the transaction starts successfully. Check the return value of `tx.Rollback()`: you can ignore `sql.ErrTxDone` because the transaction has already ended; log any other rollback error without overwriting the original error. Use only `tx` or the ORM's transaction handle for all operations in the transaction; calling `db` bypasses the transaction and may deadlock.
 
 ## 10. Testing (TEST)
 

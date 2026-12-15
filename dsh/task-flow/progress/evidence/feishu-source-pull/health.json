@@ -1,0 +1,1 @@
+{"ok":true,"host":{"plugin":"@local/dsh-task-flow","version":"0.0.1","pid":8873,"node":"v24.21.0","profile":null},"db":{"ok":true,"version":"18.7 (Debian 18.7-1.pgdg13+5)","database":"taskflow","latencyMs":1},"dispatcher":{"active":true}}

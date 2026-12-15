@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "UI Enhancements",
-    "description": "Fix the sidebar entry order and short names, and hide the More and unpin buttons."
+    "description": "Fix the sidebar entry order and short names, hide the More and unpin buttons, and open code comparisons in one column."
   }
 }

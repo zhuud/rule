@@ -18,17 +18,13 @@ alwaysApply: true
 | 编写、重构或审查 README | 规则 [style-readme.mdc](style-readme.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-readme.mdc) |
 | 编写、修改或审查 Go，或配置其 CI 门禁 | 规则 [style-go.mdc](style-go.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-go.mdc) |
 | 编写、修改或审查 JS、TS 或 tsconfig | 规则 [style-js-ts.mdc](style-js-ts.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-ts.mdc) |
-| 编写、修改或审查 Vue 组件 | 规则 [style-vue.mdc](style-vue.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-vue.mdc) |
+| 编写、修改或审查 Vue 组件、composable、路由或 Pinia 状态 | 规则 [style-vue.mdc](style-vue.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-vue.mdc) |
 | 编写、修改或审查 CSS、Sass、Less | 规则 [style-css.mdc](style-css.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-css.mdc) |
 | 处理浏览器内容渲染、外链、凭证或文件访问 | [Web 安全章节](style-web-engineering.mdc#security) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-web-engineering.mdc#security) |
 | 前端质量与 CI、Vue 组件库发布与 SSR、中后台权限与 CRUD | 规则 [style-web-engineering.mdc](style-web-engineering.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-web-engineering.mdc) |
-| 编写前端测试 | 规则 [style-js-vue-test.mdc](style-js-vue-test.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-vue-test.mdc) |
-| 按已确认的设计实现界面或修复视觉偏差 | Skill [ui-fidelity](../skills/ui-fidelity/SKILL.md) | [远程版本](https://github.com/zhuud/rule/blob/master/skills/ui-fidelity/SKILL.md) |
+| 编写、修改或审查前端测试 | 规则 [style-js-vue-test.mdc](style-js-vue-test.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/style-js-vue-test.mdc) |
 | 设计或审查 HTTP、gRPC 接口或 proto 定义 | 规则 [api-proto.mdc](api-proto.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/api-proto.mdc) |
-| 设计 MySQL 表、索引、迁移或选择团队查库连接 | 规则 [schema-mysql.mdc](schema-mysql.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/schema-mysql.mdc) |
-| 已有系统的功能新增、修复、重构或迁移规划 | Skill [plan-requirement](../skills/plan-requirement/SKILL.md) | [远程版本](https://github.com/zhuud/rule/blob/master/skills/plan-requirement/SKILL.md) |
-| 新项目、新产品、独立子系统或整体重建规划 | Skill [plan-project](../skills/plan-project/SKILL.md) | [远程版本](https://github.com/zhuud/rule/blob/master/skills/plan-project/SKILL.md) |
-| 概念与领域学习：是什么、怎么理解、怎么入门 | Skill [guide-concept](../skills/guide-concept/SKILL.md) | [远程版本](https://github.com/zhuud/rule/blob/master/skills/guide-concept/SKILL.md) |
+| 设计或审查 MySQL 表、索引、迁移与数据回填，或选择团队查库方式 | 规则 [schema-mysql.mdc](schema-mysql.mdc) | [远程版本](https://github.com/zhuud/rule/blob/master/rules/schema-mysql.mdc) |
 
 ## 2. 需求与澄清
 

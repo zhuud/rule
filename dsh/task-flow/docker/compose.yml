@@ -1,0 +1,19 @@
+name: dsh-task-flow
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ${TASK_FLOW_PG_USER:-taskflow}
+      POSTGRES_DB: ${TASK_FLOW_PG_DATABASE:-taskflow}
+      POSTGRES_PASSWORD: ${TASK_FLOW_PG_PASSWORD:?set TASK_FLOW_PG_PASSWORD}
+    ports:
+      - 127.0.0.1:${TASK_FLOW_PG_PORT:-55432}:5432
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  pgdata:

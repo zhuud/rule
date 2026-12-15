@@ -1,6 +1,6 @@
 ---
 description: Use when writing, changing or reviewing CSS, Sass, Less and Vue style blocks. Covers scope and overrides, layout, motion and accessibility (including focus and semantics in templates). Component state and events belong to the Vue rules.
-globs: "**/*.css, **/*.scss, **/*.less, **/*.vue"
+globs: "**/*.css, **/*.scss, **/*.sass, **/*.less, **/*.vue"
 alwaysApply: false
 ---
 

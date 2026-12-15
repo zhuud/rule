@@ -12,7 +12,7 @@ alwaysApply: false
 
 - `QA-01 SHOULD` 按公开契约断言：函数测返回值与错误，store action 测状态变化，组件用 props、slots 或用户操作驱动并断言渲染结果和发出的事件，交互元素按角色和可访问名称定位（测试库不支持时用 `data-testid` 等测试专用属性）；不读 `wrapper.vm` 的内部状态，不按样式类名或 DOM 层级定位。
 - `QA-02 SHOULD` 结果取决于真实布局、焦点移动、拖拽或 hydration 时用真实浏览器覆盖：jsdom、happy-dom 不做布局，尺寸和位置读数为 0；视觉回归按受影响的主题、视口和状态选取场景。
-- `QA-03 MUST` 等待断言所需的状态，不用固定延时：Vue DOM 更新 `await` `trigger()`、`setValue()` 或 `nextTick()`；mock 的请求先成功或失败，再 `await flushPromises()` 等回调和渲染；Promise 断言写成 `await expect(p).resolves/rejects`；浏览器测试用自动重试的断言（`await expect(locator).toBeVisible()`），不写 `expect(await locator.isVisible())`。
+- `QA-03 MUST` 等待断言所需的状态，不用固定延时：Vue DOM 更新 `await` `trigger()`、`setValue()` 或 `nextTick()`；mock 的请求成功或失败后，等待相关回调和渲染完成（可用 `await flushPromises()`，使用假计时器时见 `QA-08`）；Promise 断言写成 `await expect(p).resolves/rejects`；浏览器测试用自动重试的断言（`await expect(locator).toBeVisible()`），不写 `expect(await locator.isVisible())`。
 - `QA-04 SHOULD` 有副作用的 composable 要测清理：卸载后再触发事件、推进计时器或让旧请求返回，断言资源已释放、状态未被改写。
 
 ## 隔离与 mock
@@ -20,5 +20,5 @@ alwaysApply: false
 - `QA-05 SHOULD` 只在既有 service 层或网络边界模拟外部响应，不 mock 被测单元内部的模块和函数。
 - `QA-06 SHOULD` 每个用例从干净状态开始，可单独运行和乱序执行：store 单测在 `beforeEach` 中 `setActivePinia(createPinia())`；组件测试每次挂载传入新的 `createTestingPinia()`，它默认把 action 换成不执行的 spy，需要真实执行时传 `stubActions: false`；用 `attachTo` 挂到文档的组件在用例后 `unmount()`。
 - `QA-07 SHOULD` 用例间按 mock 的种类还原，沿用项目已有的配置项或 `afterEach`：`vi.spyOn` 用 `restoreMocks`（[`vi.restoreAllMocks()`](https://vitest.dev/api/vi.html#vi-restoreallmocks) 只还原 spy，不复位 `vi.fn()`），`vi.fn()` 的实现用 `mockReset`，`vi.stubGlobal` 和 `vi.stubEnv` 用 `unstubGlobals`、`unstubEnvs`。
-- `QA-08 MUST` fake timers 只用于依赖时间推进的用例，并在 `afterEach` 调用 `vi.useRealTimers()`；[启用后](https://vitest.dev/api/vi.html#vi-usefaketimers) `flushPromises()` 等基于计时器的等待会被冻结，改用 `vi.advanceTimersByTimeAsync()` 推进。
+- `QA-08 MUST` 仅在依赖时间推进的用例中[启用假计时器](https://vitest.dev/api/vi.html#vi-usefaketimers)。用测试框架推进受控计时器，不等待它们自行触发，并在 `afterEach` 恢复真实计时器。Vitest 中分别用 `await vi.advanceTimersByTimeAsync(ms)` 和 `vi.useRealTimers()`。
 - `QA-09 MUST` `vi.mock` 写在模块顶层，工厂只引用 [`vi.hoisted()`](https://vitest.dev/api/vi.html#vi-hoisted) 声明的变量，不引用其他顶层变量或静态导入。

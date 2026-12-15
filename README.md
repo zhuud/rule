@@ -1,6 +1,6 @@
 # zhuud/rule
 
-面向 Cursor、Claude Code 和 Codex 的项目规则与 Agent Skill 集合。规则提供可检索的工程约定，Skill 提供按任务调用的工作流；真正可执行的格式化、lint、测试和 CI 仍由目标项目负责。
+面向 Cursor、Claude Code、Codex 和 DeepSeek Harness 的项目规则与 Agent Skill 集合。规则提供可检索的工程约定，Skill 提供按任务调用的工作流；真正可执行的格式化、lint、测试和 CI 仍由目标项目负责。
 
 ## 能做什么
 
@@ -14,15 +14,16 @@
 - [style-readme.mdc](rules/style-readme.mdc)：项目和包的 README 编写规范。
 - Go 代码的工具与 CI 门禁、命名、错误处理、Context、并发与测试约定见 [style-go.mdc](rules/style-go.mdc)。
 - [api-proto.mdc](rules/api-proto.mdc)：HTTP、gRPC 与 proto 的接口设计约定：字段编号与兼容、错误与状态映射、分页与幂等、超时与版本。
-- `schema-mysql.mdc` 覆盖 MySQL 表与索引设计、迁移，以及团队查库时的 MCP 选择。
-- `skills/`：`guide-concept`、`plan-project`、`plan-requirement`、[ui-fidelity](skills/ui-fidelity/SKILL.md)（按稿还原 UI；可单独复制整个技能目录使用）。
+- [MySQL 规则](rules/schema-mysql.mdc) 覆盖表与索引设计、迁移、回填和团队查库：指定 SQLQuery 时走只读流程，使用 MCP 时按环境与目标库选连接。
+- 讲解和交付：[概念讲解](skills/guide-concept/SKILL.md)、[新项目规划](skills/plan-project/SKILL.md)、[已有系统实施计划](skills/plan-requirement/SKILL.md)、[评审用 TRD](skills/write-trd/SKILL.md)、[按稿还原 UI](skills/ui-fidelity/SKILL.md)（可单独复制整个技能目录）。
+- 团队工具：[GitLab](skills/gitlab/SKILL.md)、[统一登录](skills/sy-sso/SKILL.md)、[Lite 原型](skills/sy-lite/SKILL.md)、[PM 排期](skills/sy-pm/SKILL.md)、[SQLQuery 只读查库](skills/sy-sqlquery/SKILL.md)、[Wharf 构建与交付](skills/sy-wharf/SKILL.md)。安装 Skill 不会登录这些服务，也不授予写权限。
 - [界面优化](dsh/sidebar-menu/)：DeepSeek Harness 的独立插件，固定侧栏入口顺序并简化名称。在「插件 → 添加插件」中选择该本地目录；规则安装脚本不会安装它。
 
 规则编号是跨文件引用的契约。`BASE`、`CODE`、`STATE`、`UI`、`QA`、`SAFE`、`TOOL`、`NAME` 等语义前缀保留；升级、整理或新增同类规则时，可在原前缀内重新排列编号并同步更新引用。新增独立模块可使用 `GO-*`、`VUE-*`、`ADMIN-*`、`MYSQL-*`、`PROTO-*`、`HTTP-*`、`TEST-*`。
 
 ## 安装
 
-在本仓库根目录执行。需要 Bash、Python 3.9+ 和目标客户端已经安装。
+在仓库根目录选一条命令执行。需要 Bash、Python 3.9+ 和目标客户端。首次运行前检查 `mcps/mcp.json` 是否存在；如不需要同步 MCP，不要创建它。
 
 ```bash
 # 一次安装 Cursor 用户级 Rule、Skill、Hook
@@ -33,21 +34,42 @@ scripts/install.sh claude
 
 # 一次安装 Codex 用户级 Rule、Skill、Hook
 scripts/install.sh codex
+
+# 一次安装 DeepSeek Harness 用户级 Rule、Skill、Hook
+scripts/install.sh deepseek
 ```
 
-每次选择一个客户端。安装成功时，终端会显示客户端名称和 Hook 配置文件路径。安装器会替换共享目录里的同名 Skill，Skill 和 Hook 优先软链到当前仓库，软链失败时复制。
+成功时按 rule、skill、mcp、hook 各打印一行。路径是绝对路径，下例用 `~` 代指用户目录：
 
-仓库中存在 `mcps/mcp.json` 时，`install.sh` 会读取其中的 `mcpServers` 并写入所选客户端的配置。文件缺失时跳过 MCP。
+```text
+rule 安装配置到 ~/.cursor/rules
+skill 安装配置到 ~/.agents/skills
+mcp 安装配置到 ~/.cursor/mcp.json
+hook 安装配置到 ~/.cursor/hooks.json
+```
+
+四端共享 Skill，按名称或描述触发，不写进入口规则的模块索引。Skill 和 Hook 优先软链到仓库，软链失败时复制。重装时复用内容相同的 Skill 副本，替换同名软链；同名的实体目录或文件若需替换，先移到 `~/.agents/skill-backups/`，终端会打印备份路径。
+
+### 可选 MCP
+
+安装器只读 [示例](mcps/mcp.example.json) 同目录下的 `mcp.json`，不自动启用示例。缺少源文件时打印 `mcp 未安装`，不删除已注册的服务。首次创建可执行：
+
+```bash
+(umask 077; set -C; cat mcps/mcp.example.json > mcps/mcp.json)
+```
+
+若文件已存在，上述命令会拒绝覆盖。只保留需要的服务，并核对本机命令、目标环境和权限；数据库查询优先用只读账号。`env` / `headers` 可能以明文写入客户端配置。私有源已经被 Git 忽略，建议执行 `chmod 600 mcps/mcp.json`，不要把凭据放在示例、日志或截图中。
 
 | 客户端 | MCP 默认用户配置 | 安装行为 |
 |---|---|---|
 | Cursor | `~/.cursor/mcp.json` | 用源文件完整覆盖 |
 | Claude Code | `~/.claude.json` | 按名称更新 `mcpServers`，保留其他服务和用户设置；设置 `CLAUDE_CONFIG_DIR` 时写到该目录下的 `.claude.json` |
 | Codex | `~/.codex/config.toml` | 使用 Codex CLI 更新同名 `mcp_servers` 表，支持 `CODEX_HOME`。优先从 PATH 查找 CLI，macOS 也会查找 Codex 或 ChatGPT 桌面应用内置的 CLI |
+| DeepSeek Harness | `~/.dsh/profiles/desktop/cordis.patch.yml` | 只在 `insert` 的直属插件中按 `mcp-server-<名称>` 替换同名服务，缺失时追加；同名行的 `env`、`headers` 等以仓库为准 |
 
-Claude Code 将命令和 URL 分别注册为 stdio 和 HTTP 服务，也支持显式 SSE。标记 `disabled: true` 的服务从 Claude 用户注册表移除。Codex 支持 stdio 和 HTTP，将 `disabled` 转为 `enabled`，将 `timeout` 作为工具调用超时秒数。Claude Code 的服务配置省略该超时字段。
+Claude Code 将命令和 URL 分别注册为 stdio 和 HTTP 服务，也支持显式 SSE。标记 `disabled: true` 的服务从 Claude 用户注册表移除。Codex 支持 stdio 和 HTTP，将 `disabled` 转为 `enabled`，将 `timeout` 作为工具调用超时秒数。Claude Code 的服务配置省略该超时字段。DeepSeek Harness 只支持 stdio 和 streamable-http，服务名限字母、数字、下划线和连字符；`disabled: true` 写成行级 `disabled`，`timeout` 写成毫秒的 `toolCallTimeoutMs`，`env` 和 `headers` 原样写入。
 
-安装器先读取已有 Hook 配置，合并本仓库管理的命令，再安装文件并原子写入配置。配置 JSON 损坏时，修复提示中的文件后可重新安装。
+每个配置文件单独原子替换，不是跨文件事务。Hook JSON 损坏、AGENTS.md 受管标记不完整或 DSH 插件 ID 冲突时，请先修复报错文件，再重跑同一条命令。
 
 ## 加载方式
 
@@ -56,16 +78,33 @@ Claude Code 将命令和 URL 分别注册为 stdio 和 HTTP 服务，也支持�
 | Cursor | `~/.cursor/rules/` | `~/.agents/skills/` | `~/.cursor/hooks.json` |
 | Claude Code | `~/.claude/rules/` | `~/.agents/skills/` | `~/.claude/settings.json` |
 | Codex | `~/.codex/AGENTS.md` | `~/.agents/skills/` | `~/.codex/hooks.json` |
+| DeepSeek Harness | `~/.agents/AGENTS.md` | `~/.agents/skills/` | `~/.dsh/hooks.json` |
 
-Claude Code 使用 [英文规则入口](rules/en/general.mdc)，回复语言跟随用户偏好。入口始终加载，带 `paths` 的规则按文件匹配，仅有描述的专题通过入口中的英文链接查阅。Cursor 和 Codex 使用 [中文规则入口](rules/general.mdc)；Cursor 安装时将入口中的技能链接指向共享目录。
+Claude Code 使用 [英文规则入口](rules/en/general.mdc)，回复语言跟随用户偏好。入口始终加载，带 `paths` 的规则按文件匹配，仅有描述的专题通过入口中的英文链接查阅。Cursor、Codex 和 DeepSeek Harness 使用 [中文规则入口](rules/general.mdc)；后两者只替换 `AGENTS.md` 中 `zhuud/rule:begin` 与 `zhuud/rule:end` 之间的内容。
 
 Cursor 重装时会清理指向本仓库已删除规则的同名软链。早期安装若使用了文件副本，重装时会保留该副本。
 
 Claude 安装器直接把 Skill 安装到共享目录 `~/.agents/skills/`。Hook 脚本位于 `~/.claude/hooks/`，其中 `claude-format.py` 在 `Edit`、`Write` 后执行，`claude-lint.py` 在 `Stop` 时执行。重装会迁移旧版生成的规则和 Hook 注册项。设置 `CLAUDE_CONFIG_DIR` 可替换 `~/.claude/`，共享 Skill 目录始终使用 `~/.agents/skills/`。
 
-Cursor 在编辑后格式化文件。它注册了 Stop Hook，但编辑时不记录文件，因此常规编辑不会触发文件 lint。Codex 和 Claude Code 在编辑时记录本会话的文件，在 Stop 时运行共享 lint，并按各自的事件协议返回结果。
+### DeepSeek Harness
 
-不同客户端的上下文加载语义不同，规则文本不等于执行约束。需要强制的行为应在目标项目配置 formatter、ESLint、golangci-lint、hook、测试或 CI，并在规则编号后标记 `〔lint〕`。
+安装器生成 `~/.dsh/hooks.json`，在脚本就绪后写入桌面补丁。即使不安装 MCP，也会注册桥接；已有桥接只更新 `configPath`，保留禁用状态、超时和其他选项。适配器针对 DSH 生成的分行列表；复杂 YAML（如多行标量、别名或自定义标签）不在支持范围，请不要强行覆盖原文件。
+
+**Hook 写入不等于已加载。** `@deepseek-ai/dsh-hooks-claude-code` 是桥接依赖，不一定能在插件页搜索到。安装器会提示缺少的桥接包或协议包，不代装。先核对 DSH 版本；以下只适用于 `0.3.0-rc.1` 且桌面 profile 使用 pnpm 的情况，需要 Node.js 和 pnpm：
+
+```bash
+(cd "$HOME/.dsh/profiles/desktop" && pnpm add --save-exact @deepseek-ai/dsh-hooks-claude-code@0.3.0-rc.1 @deepseek-ai/dsh-hook-protocol@0.3.0-rc.1)
+```
+
+重启 DSH 后，在有格式化工具的临时项目中编辑源码，检查 `PostToolUse` 是否格式化、`Stop` 是否返回 lint 反馈。`str_replace_editor` 的 `view` 不计入编辑。`bash` 只尝试识别简单输出重定向或补丁，不追踪任意脚本的副作用。
+
+### 格式化与 lint
+
+- Cursor 编辑后格式化，不记录待 lint 的文件。Claude Code、Codex 和 DeepSeek 按会话记录文件，在 Stop 时检查；Codex 和 DeepSeek 最多要求返工 3 轮。
+- Go 优先使用目标项目的 golangci-lint 配置，否则使用[仓库模板](lint/golangci.yml)。命名检查不能区分 `UserId` 和 `UserID`，团队的 `Id` 约定仍需评审。
+- 前端 Hook 查找目标项目 `node_modules/.bin` 中的 Prettier、ESLint 和类型检查器，不会替项目安装它们。`.sass` 与 `.scss` 都进入格式化流程；缩进式 Sass 需要项目的格式化工具支持。
+- [ESLint 模板](lint/eslint.config.mjs) 需按项目合并；纯 JS 无需类型服务，TS 和 Vue 需要 tsconfig 覆盖。
+- Hook 是本地反馈，不替代项目 CI。`〔lint〕` 表示规则有对应的检查项，不保证所有语义或例外都能由工具判定。
 
 ## 维护与验证
 
@@ -79,7 +118,7 @@ Cursor 在编辑后格式化文件。它注册了 Stop Hook，但编辑时不记
 
 新增、调整或删除由 lint 强制的条目时，同步更新两版的 `〔lint〕` 标记和 `lint/` 中对应的配置与编号注释。Claude 的回复语言跟随用户偏好，译文仍须保留原文对代码注释等产物的语言要求。
 
-`scripts/check.py` 校验文件配对、加载条件、编号、约束强度、lint 标记和链接，与安装器共用 `scripts/rule_source.py` 解析规则头部。正文中的适用条件、例外和示例需逐条对照。三个客户端的安装回归用例集中在 `scripts/test_install.py`，使用临时用户目录验证安装、重装、Hook 和可选 MCP 配置。
+`scripts/check.py` 校验双语规则的加载条件、编号、约束强度与 lint 标记，并检查 Skill 入口、已声明的可执行命令和本地链接。正文等价性、业务边界与例外仍需人工复核。安装回归使用临时 HOME 和独立仓库夹具，不依赖私有 MCP 配置。
 
 ```bash
 python3 scripts/check.py
@@ -89,7 +128,7 @@ python3 -m compileall -q hooks scripts
 git diff --check
 ```
 
-校验通过后，重新运行对应客户端的安装命令，更新生成的规则。
+[CI](.github/workflows/check.yml) 还会安装 SQLQuery 和 Wharf 的测试依赖，运行六套技能测试。校验通过后，按需重新运行对应客户端的安装命令以更新生成文件。
 
 ## 新项目或团队引用
 
@@ -103,6 +142,7 @@ git -C .tools/rule checkout <tag-or-commit>
 .tools/rule/scripts/install.sh cursor
 .tools/rule/scripts/install.sh claude
 .tools/rule/scripts/install.sh codex
+.tools/rule/scripts/install.sh deepseek
 ```
 
 固定版本后，把子模块提交到业务仓库；升级时只更新子模块提交并重新运行对应安装命令。CI 可直接运行 `python3 .tools/rule/scripts/check.py`，检查规则仓库自身的编号、引用、链接、frontmatter 和预算。团队还应在业务项目保留最终的 formatter、ESLint、golangci-lint、测试和例外配置，规则文本不会替代这些执行工具。

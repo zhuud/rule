@@ -1,0 +1,54 @@
+{
+  "_note": "Synthetic, shaped after Feishu OpenAPI GET /open-apis/task/v2/tasks (type=my_tasks); not a recorded real response.",
+  "page1": {
+    "code": 0,
+    "msg": "success",
+    "data": {
+      "has_more": true,
+      "page_token": "pt_2",
+      "items": [
+        {
+          "guid": "11111111-aaaa-4bbb-8ccc-000000000001",
+          "summary": "整理周报",
+          "description": "",
+          "completed_at": "0",
+          "due": {
+            "timestamp": "1767225600000",
+            "is_all_day": true
+          },
+          "url": "https://applink.feishu.cn/client/todo/detail?guid=11111111-aaaa-4bbb-8ccc-000000000001"
+        },
+        {
+          "guid": "11111111-aaaa-4bbb-8ccc-000000000002",
+          "summary": "评审导出方案",
+          "completed_at": "0"
+        }
+      ]
+    }
+  },
+  "page2": {
+    "code": 0,
+    "msg": "success",
+    "data": {
+      "has_more": false,
+      "page_token": "",
+      "items": [
+        {
+          "guid": "11111111-aaaa-4bbb-8ccc-000000000002",
+          "summary": "评审导出方案",
+          "completed_at": "0"
+        },
+        {
+          "guid": "11111111-aaaa-4bbb-8ccc-000000000003",
+          "summary": "已完成的任务",
+          "completed_at": "1767225600000"
+        },
+        {
+          "guid": "11111111-aaaa-4bbb-8ccc-000000000004",
+          "summary": "",
+          "completed_at": "0"
+        }
+      ]
+    }
+  }
+}

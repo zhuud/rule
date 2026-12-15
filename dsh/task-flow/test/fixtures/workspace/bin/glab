@@ -1,0 +1,22 @@
+#!/usr/bin/env node
+// Offline stand-in for glab: answers `api projects/<path>` and `api projects?search=` from FAKE_GLAB_PROJECTS.
+import { readFileSync } from 'node:fs';
+
+const args = process.argv.slice(2);
+if (args[0] === '--version') { console.log('glab version 0.0.0-fake'); process.exit(0); }
+if (args[0] === 'auth') process.exit(0);
+const projects = JSON.parse(readFileSync(process.env.FAKE_GLAB_PROJECTS, 'utf8'));
+const target = args[0] === 'api' ? args.at(-1) : '';
+const url = new URL(target, 'http://fake/');
+const path = decodeURIComponent(url.pathname.slice(1));
+if (path.startsWith('projects/') && projects[path.slice('projects/'.length)]) {
+  console.log(JSON.stringify(projects[path.slice('projects/'.length)]));
+  process.exit(0);
+}
+if (path === 'projects' && url.searchParams.has('search')) {
+  const term = url.searchParams.get('search').toLowerCase();
+  console.log(JSON.stringify(Object.values(projects).filter((p) => p.path_with_namespace.toLowerCase().includes(term))));
+  process.exit(0);
+}
+process.stderr.write('404 {"message":"404 Project Not Found"}\n');
+process.exit(1);

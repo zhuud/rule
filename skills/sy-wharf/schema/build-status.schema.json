@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "sy-wharf / build-status",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ok",
+    "code",
+    "application",
+    "build",
+    "steps",
+    "finished",
+    "succeeded"
+  ],
+  "properties": {
+    "ok": {
+      "const": true
+    },
+    "code": {
+      "const": "WHARF_BUILD_STATUS_FETCHED"
+    },
+    "application": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "business",
+        "app",
+        "name",
+        "repository"
+      ],
+      "properties": {
+        "business": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "repository": {
+          "type": "string"
+        }
+      }
+    },
+    "build": {
+      "type": "object"
+    },
+    "steps": {
+      "type": "object"
+    },
+    "finished": {
+      "type": "boolean"
+    },
+    "succeeded": {
+      "type": "boolean"
+    },
+    "log_hint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "command",
+        "build_id",
+        "step"
+      ],
+      "properties": {
+        "command": {
+          "const": "build-log"
+        },
+        "build_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "step": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

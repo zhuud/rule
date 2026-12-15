@@ -1,6 +1,6 @@
 ---
 description: 编写、修改或审查 CSS、Sass、Less 和 Vue 样式块时使用，涵盖作用域与覆盖、布局、动效和可访问性（含模板中的焦点与语义）。组件状态与事件归 Vue 规则。
-globs: "**/*.css, **/*.scss, **/*.less, **/*.vue"
+globs: "**/*.css, **/*.scss, **/*.sass, **/*.less, **/*.vue"
 alwaysApply: false
 ---
 

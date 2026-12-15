@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; connect-src 'none'; font-src 'self' file:; base-uri 'none'; form-action 'none'">
+  <title>任务流 · 交互原型</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="shell.css">
+  <link rel="stylesheet" href="records.css">
+  <link rel="stylesheet" href="compose.css">
+  <link rel="stylesheet" href="settings.css">
+  <link rel="stylesheet" href="workbench.css">
+  <link rel="stylesheet" href="board.css">
+  <link rel="stylesheet" href="flow.css">
+  <link rel="stylesheet" href="inbox.css">
+  <script defer src="core.js"></script>
+  <script defer src="records.js"></script>
+  <script defer src="compose.js"></script>
+  <script defer src="settings.js"></script>
+  <script defer src="workbench.js"></script>
+  <script defer src="board.js"></script>
+  <script defer src="flow.js"></script>
+  <script defer src="inbox.js"></script>
+</head>
+<body class="demo demo-board">
+  <div class="app">
+    <aside class="side" aria-label="任务流导航">
+      <a class="demo-identity" href="#board"><span aria-hidden="true">流</span>任务流</a>
+      <nav class="demo-nav" aria-label="工作视图">
+        <a href="#board" data-home="board">任务看板</a>
+        <a href="#flow" data-home="flow">需求流程</a>
+        <a href="#inbox" data-home="inbox">待我处理 <b id="pending-count"></b></a>
+      </nav>
+      <nav class="demo-nav demo-tools" aria-label="工作区工具">
+        <a href="#settings" data-home="settings">设置与接入</a>
+        <a href="#messages" data-home="messages">飞书消息预览</a>
+      </nav>
+      <div class="demo-foot"><b>离线演示</b><small>刷新后恢复示例数据</small></div>
+    </aside>
+    <main id="main" class="panel" aria-label="工作区"></main>
+  </div>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <header><h2 id="dialog-title"></h2><button type="button" data-close aria-label="关闭弹窗">×</button></header>
+    <div id="dialog-body"></div>
+  </dialog>
+  <div id="notice" role="status" hidden></div>
+</body>
+</html>

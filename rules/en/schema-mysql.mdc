@@ -1,12 +1,14 @@
 ---
-description: Use for designing or reviewing MySQL tables and indexes, schema changes and data backfills on existing tables, and team MCP selection for database queries. DAO and ORM code follows the language rules.
-globs: "**/*.sql, **/migrations/**"
+description: Use only for MySQL table and index design, migrations, data backfills and choosing how to query team databases. Not for other SQL dialects. DAO and ORM code follows the language rules.
+globs: "**/*.sql"
 alwaysApply: false
 ---
 
-# MySQL schema conventions
+# MySQL schema design and team database queries
 
 Depends on: [general rules](general.mdc) (if missing, read the [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)).
+
+Check the project configuration, migration tool or SQL dialect to establish that the database is MySQL. A `.sql` suffix or a `migrations/` directory alone is not enough.
 
 ## 1. Tables, indexes and changes to existing tables
 
@@ -22,15 +24,19 @@ Depends on: [general rules](general.mdc) (if missing, read the [remote copy](htt
 - `MYSQL-10 SHOULD` Ship incompatible changes (a rename, a type change, a tightened constraint, a column or table drop) as expand → migrate → contract over several releases: first only add the new structure, then make the code work with both and backfill, and drop the old structure or tighten the constraint only after every old version is retired. Confirmation before the drop follows "Requirements and clarification" in the general rules; mixed-version checks follow `RISK-01`.
 - `MYSQL-11 SHOULD` Backfill, bulk-update or bulk-delete existing rows in primary-key ranges, committing each batch, with an adjustable batch size and interval and the ability to resume after an interruption. Do not change the whole table in one statement.
 
-## 2. MCP routing for team database queries
+## 2. Team database queries: SQLQuery and MCP
 
-Confirm the environment and target database before selecting a connection. A query request does not authorize writes. If the environment is unclear or the designated connection is unavailable, stop rather than substituting a more privileged connection.
+A query request does not authorize writes. Confirm the environment and target database before running a query. If either is unclear or the designated connection is unavailable, stop. Do not switch environments, connections or query methods automatically.
+
+- For SQLQuery requests, use the `sy-sqlquery` skill for read-only queries and follow its instance discovery procedure. The table below does not apply.
+- For MCP queries, use the confirmed environment and target database to select a connection from the table below.
 
 | Environment / database | MCP |
 |---|---|
 | Test environment (including identically named databases) | `mysql-test-env` |
 | Production `db_audit_system` | `mysql-product-audit-env` |
 | Production `db_user` | `mysql-product-user-env` |
+| Production `db_coupon_user` | `mysql-product-coupon-env` |
 | Other production databases | `mysql-product-common-env` |
 
-If the target is not the connection's default database, qualify the name as `database.table` without changing the connection.
+For MCP, if the target is not the connection's default database, qualify the name as `database.table` without changing the connection.

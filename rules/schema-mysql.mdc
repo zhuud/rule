@@ -1,12 +1,14 @@
 ---
-description: 设计或审查 MySQL 表与索引、存量表的结构变更和数据回填，以及为团队查库选择 MCP。DAO 与 ORM 代码写法见对应语言规则。
-globs: "**/*.sql, **/migrations/**"
+description: 仅用于 MySQL 表与索引设计、迁移、数据回填和团队查库方式选择；不用于其他数据库方言。DAO 与 ORM 代码写法见对应语言规则。
+globs: "**/*.sql"
 alwaysApply: false
 ---
 
-# MySQL 表结构规范
+# MySQL 表结构与团队查库
 
 依赖：[通用规则](general.mdc)（不存在则读[远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）。
+
+先根据项目配置、迁移工具或 SQL 方言确认使用 MySQL；不能只凭 `.sql` 后缀或 `migrations/` 目录套用本规则。
 
 ## 1. 表、索引与存量变更
 
@@ -22,15 +24,19 @@ alwaysApply: false
 - `MYSQL-10 SHOULD` 改名、改类型、收紧约束、删列删表等不兼容变更按扩展 → 迁移 → 收缩分多次发布：先只加新结构，再让代码兼容新旧并回填，旧版本全部下线后才删旧结构或收紧约束。删除前的确认见通用规则「需求与澄清」，新旧版本并存的检查见 `RISK-01`。
 - `MYSQL-11 SHOULD` 回填或批量改、删存量数据时按主键范围分批、逐批提交，批量大小与间隔可调，中断后可续跑；不用一条语句改全表。
 
-## 2. 团队查库：MCP 路由
+## 2. 团队查库：SQLQuery 与 MCP
 
-先确认环境和目标库，再选下表的连接。查库请求本身不授权写入。环境不明、指定连接不可用时停止，不改走权限更大的连接。
+查库请求不授权写入。执行查询前先确认环境和目标库；环境不明、目标库无法确定或指定连接不可用时停止，不自动换环境、连接或查库方式。
+
+- 指定 SQLQuery 时，使用 `sy-sqlquery` Skill 只读查询，按该 Skill 的流程定位实例，不套用下表。
+- 使用 MCP 时，按已确认的环境和目标库选择下表中的连接。
 
 | 环境 / 目标库 | MCP |
 |---|---|
 | 测试环境（含同名库） | `mysql-test-env` |
 | 生产 `db_audit_system` | `mysql-product-audit-env` |
 | 生产 `db_user` | `mysql-product-user-env` |
+| 生产 `db_coupon_user` | `mysql-product-coupon-env` |
 | 其他生产库 | `mysql-product-common-env` |
 
-目标库不是连接的默认库时，用 `库名.表名`，不改变连接。
+使用 MCP 时，若目标库不是连接的默认库，用 `库名.表名`，不改变连接。

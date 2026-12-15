@@ -13,7 +13,7 @@ alwaysApply: false
 - `VUE-01 SHOULD`〔lint〕SFC 默认用 `<script setup lang="ts">`，已有兼容要求时沿用相应组件 API。
 - `VUE-02 SHOULD`〔lint〕遵循项目块顺序，默认 script、template、style。
 - `VUE-03 MUST` 实例私有的可变状态在 setup 或 composable 调用内创建，模块作用域的 ref 会在所有实例间共享。
-- `VUE-04 MUST NOT`〔lint〕通过事件请求父级更新 prop，禁止直接赋值；嵌套修改仅允许项目明确约定并配置 lint 例外的紧耦合组件。
+- `VUE-04 MUST NOT`〔lint〕直接给 prop 赋值，需更新时通过事件请求父级更新；嵌套修改仅允许项目明确约定并配置 lint 例外的紧耦合组件。
 - `VUE-05 MUST`〔lint〕运行时声明及 `withDefaults` 的对象、数组默认值用工厂函数；Vue 3.5+ 的 props 解构默认值已按实例求值。
 - `VUE-06 MUST`〔lint〕显式声明发出的事件并标注参数类型；需要调用方返回值的函数用 prop，不用 emits。
 - `VUE-07 SHOULD` 双向绑定由父子共享同一模型值，Vue 3.4+ 用 `defineModel`，旧版用 `modelValue` 和 `update:modelValue`。

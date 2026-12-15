@@ -13,7 +13,7 @@ Depends on: [general rules](general.mdc) (if missing, read the [remote copy](htt
 - `VUE-01 SHOULD`〔lint〕 Default to `<script setup lang="ts">` for SFCs; keep the matching component API where compatibility requires it.
 - `VUE-02 SHOULD`〔lint〕 Follow the project's block order; by default script, template, style.
 - `VUE-03 MUST` Create mutable state that is private to an instance inside setup or inside the composable call; refs at module scope are shared by every instance.
-- `VUE-04 MUST NOT`〔lint〕 Ask the parent to update a prop through an event instead of assigning to it. Nested mutation is allowed only in tightly coupled components the project has explicitly agreed on and exempted in lint.
+- `VUE-04 MUST NOT`〔lint〕 Assign directly to a prop; instead, emit an event asking the parent to update it; nested mutation is allowed only in tightly coupled components the project has explicitly agreed on and exempted in lint.
 - `VUE-05 MUST`〔lint〕 Use factory functions for object and array defaults in runtime declarations and `withDefaults`; in Vue 3.5+, destructured prop defaults are evaluated per instance.
 - `VUE-06 MUST`〔lint〕 Declare emitted events explicitly with parameter types; pass functions whose return value is needed as props, not through emits.
 - `VUE-07 SHOULD` Back two-way binding with one model value shared by parent and child: `defineModel` in Vue 3.4+, `modelValue` and `update:modelValue` in older versions.
