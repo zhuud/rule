@@ -5,7 +5,7 @@ description: 以本人身份在公司自建 GitLab 搜索项目、克隆仓库�
 
 # GitLab 仓库操作
 
-使用当前 Skill 目录下的 `bin/gitlab`，下文命令中的 `gitlab` 指它。推送走本人的 SSH 身份，搜索与 MR 走 `glab` 登录态，两者由本人一次性配置，见[安装与排障](reference.md)。宿主按 [task-flow §3.5](../../dsh/task-flow/PLAN.md) 直接调用同一脚本：退出码 0 表示成功，stdout 一行 JSON，凭据不经参数。
+使用当前 Skill 目录下的 `bin/gitlab`，下文命令中的 `gitlab` 指它。推送走本人的 SSH 身份，搜索与 MR 走 `glab` 登录态，两者由本人一次性配置，见[安装与排障](reference.md)。宿主直接调用同一脚本：退出码 0 表示成功，stdout 一行 JSON，凭据不经参数。
 
 首次使用或退出码为 2 时先执行 `gitlab status`，再按表选择命令。
 

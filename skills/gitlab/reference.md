@@ -43,15 +43,15 @@ glab auth login --hostname gitlab.sy.soyoung.com --api-protocol https --git-prot
 
 失败时 stdout 仍是 JSON：`ok: false`，`code` 为上表名称，`message` 与 stderr 同一行。
 
-## 宿主接入（task-flow §3.5）
+## 宿主接入（task-flow）
 
 - `repo-resolve --app <应用名>` 返回 `path`、`ssh_url`、`web_url`、`default_branch`；映射缺失时先调它，退出 3/4 时问用户。
 - `preview --repo <目录> --branch <分支>` 返回 `head`、`default_branch`、`commit_count`、`commits`（`sha`、`subject`，至多 30 条）、`file_count`、`files`（`path`、`added`、`deleted`，至多 30 条）、`shortstat`；只 `fetch` 默认分支，不改工作树。
 - `push --repo <目录> --branch <分支> --expect-sha <审批绑定的 40 位 SHA> --idempotency-key <键>` 返回 `before`、`after`（完整 SHA）、`up_to_date`、`mr_url`。用 `execFile` 直调、`shell: false`；stdout 不超过 2 KB，stderr 不超过一行。
 - `mr-create --repo <目录或路径> --source <分支> --target <分支>` 返回 `url`、`iid`、`existing`；同源同目标的打开 MR 已存在时不重复创建。
-- 推送以 `<完整SHA>:refs/heads/<分支>` 发送到 origin URL，发送后 `ls-remote` 读回目标分支，不一致退出 8；不发送 `+refspec`。宿主推送的其余开通条件见[工作区与逐仓交付](../../dsh/task-flow/PLAN.md#53-独立工作区验证与逐仓交付)。
+- 推送以 `<完整SHA>:refs/heads/<分支>` 发送到 origin URL，发送后 `ls-remote` 读回目标分支，不一致退出 8；不发送 `+refspec`。
 - `clone --branch <分支> --base <基线>` 从显式基线新建分支（先按 `origin/<基线>`、再按标签、再按 SHA 解析），返回 `base_sha`；分支已存在时只校验基线是其祖先。脏树检查计入未跟踪文件。
-- `clone --dest` 只接受工作目录之内的路径，对应 task-flow §4.5 的路径约束。
+- `clone --dest` 只接受工作目录之内的路径。
 
 ## 版本记录
 
