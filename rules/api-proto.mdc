@@ -1,12 +1,12 @@
 ---
-description: 设计或审查 HTTP、gRPC 接口与 proto 定义：字段与枚举兼容、错误与状态映射、重试与幂等、超时、分页和版本。具体语言实现见对应语言规则，表结构见 MySQL 规则。
+description: 设计、修改或审查 HTTP、gRPC 接口与 proto 定义：字段与枚举兼容、错误与状态映射、重试与幂等、超时、分页和版本。具体语言实现见对应语言规则，表结构见 MySQL 规则。
 globs: "**/*.proto"
 alwaysApply: false
 ---
 
 # HTTP / gRPC / proto 接口设计规范
 
-依赖：[通用规则](general.mdc)（不存在则读[远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）。修改 proto 后按其「执行与设计边界」重新生成代码。
+依赖：[通用规则](general.mdc)（不存在则读[远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）。代码生成要求见其「执行与设计边界」。
 
 ## 1. proto 定义与兼容
 
@@ -17,6 +17,7 @@ alwaysApply: false
 - `PROTO-05 SHOULD` 局部更新等需要区分「未传」和零值的场景，用 `FieldMask`（AIP-134）或给标量字段加 proto3 `optional`，不用零值判断是否传入。
 - `PROTO-06 SHOULD` 给响应里的枚举加值前，核对调用方对未识别的值有默认处理（ProtoJSON 解析默认拒绝未知枚举名）；预期会扩充的枚举在注释写明，调用方按开放集合处理。
 - `PROTO-07 SHOULD` 时间点用 `google.protobuf.Timestamp`，时长用 `google.protobuf.Duration`，不用整数或字符串另行约定单位、精度和时区；项目已有统一表示时沿用。
+- 修改 proto 后，若项目根目录有团队的 `dev-tools.sh`，在根目录运行 `./dev-tools.sh tri -r`。
 
 ## 2. HTTP 与 gRPC 协议语义
 

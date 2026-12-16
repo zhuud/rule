@@ -12,7 +12,8 @@
   - `style-js-vue-test.mdc` 覆盖 JS、TS 与 Vue 的行为断言、异步与副作用、视觉回归。
   - Web 工程专题按任务查阅对应章节。[内容渲染、凭证与浏览器安全](rules/style-web-engineering.mdc#security) · [性能、依赖与 CI](rules/style-web-engineering.mdc#quality) · [组件库与包发布](rules/style-web-engineering.mdc#packages) · [SSR](rules/style-web-engineering.mdc#ssr) · [中后台权限与 CRUD](rules/style-web-engineering.mdc#admin)
 - [style-readme.mdc](rules/style-readme.mdc)：项目和包的 README 编写规范。
-- Go 代码的工具与 CI 门禁、命名、错误处理、Context、并发与测试约定见 [style-go.mdc](rules/style-go.mdc)。
+- [Go 核心规则](rules/style-go.mdc)覆盖工具与 CI 门禁、命名、代码组织、错误处理、Context、并发与测试。
+- 编写、重构或审查 Go 业务代码时，另读 [Go 业务代码组织规范](rules/style-go-business.mdc)，检查业务能力复用、文件与方法归属、调用分层、查询与组装、写入一致性。
 - [api-proto.mdc](rules/api-proto.mdc)：HTTP、gRPC 与 proto 的接口设计约定：字段编号与兼容、错误与状态映射、分页与幂等、超时与版本。
 - [MySQL 规则](rules/schema-mysql.mdc) 覆盖表与索引设计、迁移、回填和团队查库：指定 SQLQuery 时走只读流程，使用 MCP 时按环境与目标库选连接。
 - 讲解和交付：[概念讲解](skills/guide-concept/SKILL.md)、[新项目规划](skills/plan-project/SKILL.md)、[已有系统实施计划](skills/plan-requirement/SKILL.md)、[评审用 TRD](skills/write-trd/SKILL.md)、[按稿还原 UI](skills/ui-fidelity/SKILL.md)（可单独复制整个技能目录）。

@@ -250,6 +250,9 @@ class InstallerTest(unittest.TestCase):
                     self.assertIn(f"]({quote(str(topic))}#security)", index)
                     self.assertEqual((rules / topic.name).read_bytes(), topic.read_bytes())
                     self.assertIn('<a id="security"></a>', topic.read_text())
+                    business = self.repo / "rules/style-go-business.mdc"
+                    self.assertIn(f"]({quote(str(business))})", index)
+                    self.assertEqual((rules / business.name).read_bytes(), business.read_bytes())
                 else:
                     self.assertEqual(len(groups), 2)
                     self.assertEqual(groups[0], {"hooks": [foreign]})
@@ -259,7 +262,7 @@ class InstallerTest(unittest.TestCase):
                     self.assertTrue(rules.startswith("# My rules\n"))
                     self.assertIn("始终用中文沟通", rules)
                     self.assertEqual(rules.count("<!-- zhuud/rule:begin -->"), 1)
-                    for name in ("rules/style-go.mdc", "rules/style-web-engineering.mdc"):
+                    for name in ("rules/style-go.mdc", "rules/style-go-business.mdc", "rules/style-web-engineering.mdc"):
                         local = quote(str(self.repo / name))
                         remote = "https://github.com/zhuud/rule/blob/master/" + name
                         self.assertIn(f"]({local}) | [远程版本]({remote})", rules)
@@ -359,6 +362,10 @@ class ClaudeInstallTest(unittest.TestCase):
         self.assertIn(f"]({quote(str(topic))}#security)", index)
         self.assertIn('<a id="security"></a>', topic.read_text())
         self.assertFalse((rules / topic.with_suffix(".md").name).exists())
+        business = self.repo / "rules/en/style-go-business.mdc"
+        self.assertIn(f"]({quote(str(business))})", index)
+        go_business = (rules / "style-go-business.md").read_text()
+        self.assertTrue(go_business.startswith('---\npaths:\n  - "**/*.go"\n---\n'))
         css = (rules / "style-css.md").read_text()
         self.assertTrue(css.startswith(
             '---\npaths:\n  - "**/*.css"\n  - "**/*.scss"\n  - "**/*.sass"\n'
@@ -579,6 +586,8 @@ class DeepSeekInstallTest(unittest.TestCase):
         self.assertTrue(rules.startswith("# My rules\n"))
         self.assertIn("始终用中文沟通", rules)
         self.assertEqual(rules.count("<!-- zhuud/rule:begin -->"), 1)
+        business = self.repo / "rules/style-go-business.mdc"
+        self.assertIn(f"]({quote(str(business))})", rules)
 
         profile = self.profile.read_text()
         self.assertIn("transcriptView: detailed", profile)

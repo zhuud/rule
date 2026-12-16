@@ -324,7 +324,8 @@ class AuthTest(unittest.TestCase):
         self.home = Path(tmp.name)
         self.state = self.home / ".local/state/sy-sso"
         self.env = {"HOME": str(self.home), "TMPDIR": str(self.home), "PATH": "/usr/bin:/bin",
-                    "PYTHONDONTWRITEBYTECODE": "1", "SY_SSO_GATEWAY_ORIGIN": self.world.origins["gateway"],
+                    "PYTHONDONTWRITEBYTECODE": "1", "SY_SSO_QR_OPEN": "0",
+                    "SY_SSO_GATEWAY_ORIGIN": self.world.origins["gateway"],
                     "SY_SSO_ORIGIN": self.world.origins["sso"], "SY_PM_ORIGIN": self.world.origins["pm"],
                     "SY_SQLQUERY_ORIGIN": self.world.origins["sqlquery"], "SY_WHARF_ORIGIN": self.world.origins["wharf"]}
         # In-process calls must see the loopback origins too, so nothing in this process can reach a real system.

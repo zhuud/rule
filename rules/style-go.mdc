@@ -1,12 +1,12 @@
 ---
-description: 编写、修改或审查 Go 代码，或为 Go 项目配置 CI 门禁时使用：团队在官方规范之外的约定、随 Go 版本更新的写法和易错点，覆盖工具与 CI 门禁、命名、组织、注释、错误、Context、并发、API、资源与测试。不含 proto 与 HTTP 接口设计、MySQL 表结构。
+description: 编写、修改或审查手写 Go 代码，或为 Go 项目配置 CI 门禁时使用。只约束 Go 技术实现，不涉及业务职责归属（见 Go 业务专题）、HTTP 或 proto 接口设计、MySQL 表结构。
 globs: "**/*.go"
 alwaysApply: false
 ---
 
 # Go 代码规范
 
-依赖：[通用规则](general.mdc)（不存在则读[远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）。
+依赖：[通用规则](general.mdc)（不存在则读[远程版本](https://github.com/zhuud/rule/blob/master/rules/general.mdc)）；涉及 Go 业务代码时另读[Go 业务代码组织规范](style-go-business.mdc)（不存在则读[远程版本](https://github.com/zhuud/rule/blob/master/rules/style-go-business.mdc)）。
 
 只约束手写代码，不覆盖既有公共 API 契约：外部接口和协议绑定保留既有的名称、签名与布局。
 
@@ -37,23 +37,24 @@ alwaysApply: false
 - `NAME-06 MUST` 参数和跨语句的局部变量用完整角色名；接收者、循环索引和 `n`、`ok`、`ctx`、`err`、`buf`、`mu`、`d` 等惯用短名除外。固定角色名：选项 `options ...Option` / `option`，配置闭包 `config`，被包装的下游 `next`。
 - `NAME-07 MUST` 单个实体或回调用单数，记录集合用复数；单个函数式选项的类型叫 `Option`，单条调用期数据可用 `XxxOption struct`；配置集合按作用期命名，长期用 `Config`，单次调用用 `Options`，只有一个字段也如此。
 - `NAME-08 SHOULD` 设置型函数叫 `WithXxx`，动作型用动词；同包有多组 Option 时，后面的组在类型名前加角色前缀；私有构造函数叫 `newXxx`，实现类型不导出。
+- `NAME-09 MUST NOT`〔lint〕拿内建标识符当名字，如 `len`、`new`、`min`、`max`、`clear`、`any`。
 
 ## 3. 代码组织（ORG）
 
 - `ORG-01 SHOULD` 不打算给其他模块导入的包放在 `internal/` 下，确需对外提供时才移出。
-- `ORG-02 SHOULD` 同一能力的入口、实现及紧邻的缓存或并发辅助放同一文件，不按函数或为目录对称拆文件。
-- `ORG-03 SHOULD` 文件内按「类型与常量 → 导出 `Option` / `WithXxx` → 导出构造 → 私有构造与组装 → 对外入口 → 私有实现 → 共用工具」组织。
-- `ORG-04 SHOULD` 接口实现方法按接口声明顺序，其余按业务流程或功能分组；同类入口保持一致的校验、读取、处理、返回顺序。
+- `ORG-02 SHOULD` 同一能力的入口、实现和紧密相关的辅助代码放在同一文件，不按函数或为目录对称拆文件。
+- `ORG-03 SHOULD` 非业务文件按「类型与常量 → 导出 `Option` / `WithXxx` → 导出构造 → 私有构造与组装 → 对外入口及其实现」分组。
+- `ORG-04 SHOULD` 非业务文件中，接口方法保持接口声明的相对顺序，其余入口按能力分组。专属实现按首次调用顺序紧跟入口，共用实现放在最后一个相关入口及其专属实现之后，通用工具放在文件末尾。
 - `ORG-05 SHOULD` 行为依赖接收者状态或契约时用方法；构造和没有自然接收者的操作用包级函数，不为挂方法新造类型。
-- `ORG-06 SHOULD` 只有一个生产调用点的逻辑默认内联，不为命名步骤、方便测试或预想复用拆函数；多处因同一原因变化、要保护事务 / 锁 / 释放的完整边界，或复杂逻辑干扰主流程时才抽取。
+- `ORG-06 SHOULD` 非业务代码中，只有一个生产调用点的逻辑默认内联，不为命名步骤、方便测试或预想复用拆函数；多处因同一原因变化、要保护事务 / 锁 / 释放的完整边界，或复杂逻辑干扰主流程时才抽取。
 - `ORG-07 SHOULD` 新增的同类结构体按「标识 → 分类与状态 → 核心数据 → 附属信息 → 时间」排字段，包装类型按「`next` → 配置 → 运行时状态」；既有结构体不为此重排。
+- `ORG-08 MUST NOT` 用可变的包级变量保存请求状态或业务配置；按调用传入或放在实例上。
 
 ## 4. 注释（DOC）
 
 - `DOC-01 MUST`〔lint〕导出的顶层名字写以该名字开头、中文句号结尾的完整 godoc 说明句。
 - `DOC-02 MUST` 手写的命名函数和方法（含未导出的和测试函数）在声明前写以名字开头的简短注释，说明用途或关键约束；匿名回调除外。
 - `DOC-03 MUST` 说明性注释和 `TODO` 用中文；标识符、协议名、工具指令和测试标记保留原文，如 `//go:build`、`// Output:`。
-- `DOC-04 MUST` 同一业务口径在 Web、RPC、DAO、proto 多处实现时，在各入口写带固定标记 `联动(<短名>)` 的注释，列齐须同步修改的文件或符号以及口径边界。
 
 ## 5. 错误与日志（ERR）
 
@@ -87,7 +88,7 @@ alwaysApply: false
 - `CONC-06 MUST` 用关闭 channel 表示流结束时，由能确认全部发送已结束的一方关闭一次；接收方可能提前退出时，发送处同时监听 `ctx.Done()`。
 - `CONC-07 MUST` Gin handler 启动的 goroutine 不直接使用 `c`：启动前取出所需的值，确需读取上下文时用 `c.Copy()`；副本的 `Request.Context()` 仍随 handler 返回而取消，要继续运行的任务按 `CONC-02` 移交、按 `ABST-05` 派生 Context。[Gin 文档](https://github.com/gin-gonic/gin/blob/v1.12.0/docs/doc.md#goroutines-inside-a-middleware)
 
-## 8. API 设计（API）
+## 8. Go API 设计与数据表示（API）
 
 - `API-01 MUST NOT` 同一类型混用值接收者和指针接收者；要修改接收者、含锁或结构较大时用 `*T`，拿不准也用 `*T`。
 - `API-02 MUST` 构造函数显式接收全部必需参数和依赖，对非法或冲突的配置返回 error，返回的对象可直接使用；只有存在可用默认值的参数才做成可选。
@@ -98,20 +99,18 @@ alwaysApply: false
 - `API-07 MUST` 参与 JSON / YAML 编解码的结构体，每个导出字段显式写 tag，有意排除的写 `-`。
 - `API-08 MUST NOT` 在 struct 类型字段（含 `time.Time`）的 `json` tag 里写 `omitempty`：标准库 `encoding/json` 不会省略它；要省略零值用 `omitzero`（Go 1.24+）。
 - `API-09 MUST NOT` 让 nil 切片和空切片有不同的业务含义，判空用 `len(s) == 0`；协议要区分缺省、`null` 和 `[]` 时在传输结构上建模。
-- `API-10 MUST NOT` 在 `init` 里启动 goroutine，或做能由 `main` / 构造函数显式完成的初始化（I/O、读配置或环境）。
-- `API-11 MUST NOT` 在 `main` 之外调用 `os.Exit` 或 `log.Fatal*`；库用返回值报告失败。
-- `API-12 SHOULD` `main` 只调用一个返回 `error` 的 `run` 并在一处退出，让 defer 清理得以执行。
-- `API-13 MUST NOT` 用可变的包级变量保存请求状态或业务配置；按调用传入或放在实例上。
-- `API-14 MUST NOT`〔lint〕拿内建标识符当名字，如 `len`、`new`、`min`、`max`、`clear`、`any`。
-- `API-15 SHOULD NOT` 在导出结构体里嵌入只供实现使用的类型；用具名字段委托，避免被提升的方法意外成为公开 API。
+- `API-10 SHOULD NOT` 在导出结构体里嵌入只供实现使用的类型；用具名字段委托，避免被提升的方法意外成为公开 API。
 
-## 9. 控制流与资源（FLOW）
+## 9. 控制流、资源与进程生命周期（FLOW）
 
 - `FLOW-01 MUST`〔lint〕类型断言写成 `v, ok := x.(T)` 并处理失败，认定不会失败的断言也不例外。
 - `FLOW-02 MUST` 写入路径上的 `Close` / `Flush` 错误要检查并返回，不能只 `defer f.Close()`；已有主错误时不覆盖它，可用 `errors.Join` 合并。
 - `FLOW-03 MUST NOT` 在循环体里用 `defer` 释放每次迭代的资源；把单次迭代抽成函数，或在迭代末尾显式释放。
 - `FLOW-04 MUST` 遍历 `*sql.Rows` 后检查 `rows.Err()`：`Next` 返回 false 也可能是中途出错。
 - `FLOW-05 MUST` 事务成功开启后立即用 `defer` 登记兜底回滚。检查 `tx.Rollback()` 的返回值：`sql.ErrTxDone` 表示事务已结束，可忽略；记录其他回滚错误，不得覆盖原错误。事务内所有操作只用 `tx` 或 ORM 事务句柄；调用 `db` 会绕过事务，还可能死锁。
+- `FLOW-06 MUST NOT` 在 `init` 里启动 goroutine，或做能由 `main` / 构造函数显式完成的初始化（I/O、读配置或环境）。
+- `FLOW-07 MUST NOT` 在 `main` 之外调用 `os.Exit` 或 `log.Fatal*`；库用返回值报告失败。
+- `FLOW-08 SHOULD` `main` 只调用一个返回 `error` 的 `run` 并在一处退出，让 defer 清理得以执行。
 
 ## 10. 测试（TEST）
 

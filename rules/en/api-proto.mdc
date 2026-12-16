@@ -1,12 +1,12 @@
 ---
-description: Use for designing or reviewing HTTP and gRPC interfaces and proto definitions: field and enum compatibility, error and status mapping, retries and idempotency, deadlines, pagination and versioning. Language-specific implementation follows the language rules; table schemas follow the MySQL rules.
+description: Use for designing, changing or reviewing HTTP and gRPC interfaces and proto definitions: field and enum compatibility, error and status mapping, retries and idempotency, deadlines, pagination and versioning. Language-specific implementation follows the language rules; table schemas follow the MySQL rules.
 globs: "**/*.proto"
 alwaysApply: false
 ---
 
 # HTTP, gRPC and proto interface design
 
-Depends on: [general rules](general.mdc) (if missing, read the [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)). After changing a proto, regenerate code as its "Implementation and design boundaries" section requires.
+Depends on: [general rules](general.mdc) (if missing, read the [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/general.mdc)). For code generation, see "Implementation and design boundaries".
 
 ## 1. Proto definitions and compatibility
 
@@ -17,6 +17,7 @@ Depends on: [general rules](general.mdc) (if missing, read the [remote copy](htt
 - `PROTO-05 SHOULD` Where "not provided" must differ from the zero value, as in partial updates, use a `FieldMask` (AIP-134) or proto3 `optional` on scalar fields; never infer it from a zero value.
 - `PROTO-06 SHOULD` Before adding a value to an enum used in responses, check that callers have a default for unrecognized values (ProtoJSON parsers reject unknown enum names by default). Document enums that are expected to grow so callers treat them as open sets.
 - `PROTO-07 SHOULD` Use `google.protobuf.Timestamp` for points in time and `google.protobuf.Duration` for durations instead of integers or strings with ad hoc units, precision and time zones; keep an existing project-wide representation.
+- After changing a proto, run `./dev-tools.sh tri -r` from the project root if the team's `dev-tools.sh` is present there.
 
 ## 2. HTTP and gRPC protocol semantics
 

@@ -19,6 +19,11 @@ URL = "https://example.invalid/scan?state=fixture-only"
 
 
 class QrTest(unittest.TestCase):
+    def setUp(self):
+        patcher = mock.patch.dict(os.environ, {"SY_SSO_QR_OPEN": "0"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_private_png_is_ready_and_flushed_before_yield(self):
         stream = io.StringIO()
         with mock.patch.object(stream, "flush", wraps=stream.flush) as flush:
@@ -89,3 +94,18 @@ class QrTest(unittest.TestCase):
         with self.assertRaises(Failure) as caught:
             wait_for_scan(URL, io.StringIO(), lambda: polls.append(1), interval=0, timeout=0)
         self.assertEqual((caught.exception.code, polls), ("AUTH_TIMEOUT", []))
+
+    def test_reveal_opens_the_png_locally_and_can_be_switched_off(self):
+        calls = []
+        with mock.patch.object(qr.subprocess, "run", lambda argv, **kwargs: calls.append(argv)), \
+                mock.patch.object(qr.sys, "platform", "darwin"), \
+                mock.patch.dict(os.environ, {}, clear=True):
+            qr._reveal("/tmp/qr.png")
+            self.assertEqual(calls, [["open", "/tmp/qr.png"]])
+            os.environ["SY_SSO_QR_OPEN"] = "0"
+            qr._reveal("/tmp/qr.png")
+            self.assertEqual(calls, [["open", "/tmp/qr.png"]])
+        with mock.patch.object(qr.subprocess, "run", mock.Mock(side_effect=OSError("no opener"))), \
+                mock.patch.object(qr.sys, "platform", "darwin"), \
+                mock.patch.dict(os.environ, {}, clear=True):
+            qr._reveal("/tmp/qr.png")

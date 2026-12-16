@@ -2,6 +2,8 @@
 
 import os
 import struct
+import subprocess
+import sys
 import tempfile
 import time
 import zlib
@@ -32,6 +34,20 @@ def _png(url):
             + _chunk(b"IDAT", zlib.compress(rows)) + _chunk(b"IEND", b""))
 
 
+def _reveal(path):
+    """Open the PNG with the local desktop viewer: best effort, never raises, never uploads or forwards it."""
+    if os.environ.get("SY_SSO_QR_OPEN", "1").strip().lower() in ("0", "false", "no", "off"):
+        return
+    opener = "open" if sys.platform == "darwin" else "xdg-open" if sys.platform.startswith("linux") else None
+    if opener is None:
+        return
+    try:
+        subprocess.run([opener, path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=5, check=False)
+    except Exception:
+        pass
+
+
 @contextmanager
 def show_qr(url, stream):
     try:
@@ -46,6 +62,7 @@ def show_qr(url, stream):
                 image.write(_png(url))
                 path = os.path.abspath(image.name)
             print("二维码图片：" + path, file=stream, flush=True)
+            _reveal(path)
         except Exception:
             raise Failure("LOCAL_ERROR") from None
         yield path

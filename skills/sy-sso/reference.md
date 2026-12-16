@@ -132,6 +132,10 @@ bridge.output(result, *, secrets=()) -> bytes   # redact 后 encode；cli 写 st
 | `SY_SSO_ORIGIN` | 通用 SSO 源（默认 `https://sso.sy.soyoung.com`）。 |
 | `SY_PM_ORIGIN`、`SY_SQLQUERY_ORIGIN`、`SY_WHARF_ORIGIN` | 覆盖对应系统的应用源。生产必须是无路径的 HTTPS 源；`http://127.0.0.1:<port>` 仅当该系统的协议源也是回环时允许。 |
 
+## 二维码展示
+
+`login` 需要扫码时把 PNG 写进临时目录、往 stderr 打 `二维码图片：<绝对路径>`，随后用系统默认看图程序在本机打开（macOS `open`、Linux `xdg-open`）；打开失败静默，不影响登录结果，`SY_SSO_QR_OPEN=0` 关闭自动打开。图片只在等待扫码期间存在，进程退出即清理。
+
 ## 第三方依赖
 
 | 依赖 | 用途 | 版本 | 安装 |

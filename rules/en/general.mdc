@@ -17,13 +17,14 @@ Read only the modules relevant to the task; more than one may apply. When a rele
 |---|---|---|
 | Write, refactor or review a README | Rule [style-readme.mdc](style-readme.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-readme.mdc) |
 | Write, change or review Go, or set up its CI gates | Rule [style-go.mdc](style-go.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-go.mdc) |
+| Write, refactor or review Go business code (organization, write flows, queries and data assembly) | Rule [style-go-business.mdc](style-go-business.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-go-business.mdc) |
 | Write, change or review JavaScript, TypeScript or tsconfig | Rule [style-js-ts.mdc](style-js-ts.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-js-ts.mdc) |
 | Write, change or review Vue components, composables, routing or Pinia state | Rule [style-vue.mdc](style-vue.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-vue.mdc) |
 | Write, change or review CSS, Sass or Less | Rule [style-css.mdc](style-css.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-css.mdc) |
 | Handle browser content rendering, external links, credentials or file access | [Web security section](style-web-engineering.mdc#security) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-web-engineering.mdc#security) |
 | Frontend quality and CI, Vue component library publishing and SSR, or admin permissions and CRUD | Rule [style-web-engineering.mdc](style-web-engineering.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-web-engineering.mdc) |
 | Write, change or review frontend tests | Rule [style-js-vue-test.mdc](style-js-vue-test.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/style-js-vue-test.mdc) |
-| Design or review HTTP or gRPC interfaces and proto definitions | Rule [api-proto.mdc](api-proto.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/api-proto.mdc) |
+| Design, change or review HTTP or gRPC interfaces or proto definitions | Rule [api-proto.mdc](api-proto.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/api-proto.mdc) |
 | Design or review MySQL tables, indexes, migrations or backfills, or choose how to query team databases | Rule [schema-mysql.mdc](schema-mysql.mdc) | [remote copy](https://github.com/zhuud/rule/blob/master/rules/en/schema-mysql.mdc) |
 
 ## 2. Requirements and clarification
@@ -36,7 +37,7 @@ Read only the modules relevant to the task; more than one may apply. When a rele
 
 - Check affected entry points, callers and tests to establish the existing contract. Prefer a suitable implementation already in the repository, standard library, platform or installed dependencies.
 - Expose only what callers need; follow the existing structure for simple CRUD and handle unrelated refactoring separately. Enforce business invariants in the domain code that owns the state, and change another aggregate's state only through its public operations. Translate external protocol or vendor models at the boundary; use DTOs only to transfer data across boundaries.
-- Do not hand-edit regenerable output: change the source definition (proto, schema or template) and regenerate with the project's command. Inspect the generated changes; if generation fails, report the reason and the outputs that were not regenerated. After changing a proto, run `./dev-tools.sh tri -r` from the project root if the team's `dev-tools.sh` is present there.
+- Do not hand-edit regenerable output: change the source definition (proto, schema or template) and regenerate with the project's command. Inspect the generated changes; if generation fails, report the reason and the outputs that were not regenerated.
 
 ## 4. Changes of plan (CHG)
 
