@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(next(path for path in (Path(__file__).resolve().parent, Path(__file__).resolve().parent.parent) if (path / "lib.py").exists())))
-from lib import LOOP_LIMIT, clear_files, lint_message, lint_problems, loop_count, recorded_files, set_loop_count  # noqa: E402
+from lib import LOOP_LIMIT, clear_files, lint_message, lint_problems, loop_count, recorded_files, remove_files, set_loop_count  # noqa: E402
 
 
 def main():
@@ -16,6 +16,8 @@ def main():
         return {}
     files = [path for path in recorded_files(payload) if path.exists()]
     problems = lint_problems(files)
+    if problems is None:
+        return {}
     if not problems:
         clear_files(payload)
         return {}

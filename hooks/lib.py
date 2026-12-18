@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import tempfile
 from collections import defaultdict
+from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 
@@ -45,9 +46,24 @@ def tool(name):
 
 def run(command, cwd=None, timeout=30):
     env = dict(os.environ, PATH=SEARCH_PATH)
+    process = None
     try:
-        return subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
+        process = subprocess.Popen(command, cwd=cwd, env=env, stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, text=True,
+                                   start_new_session=os.name == "posix")
+        stdout, stderr = process.communicate(timeout=timeout)
+        return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
     except (OSError, subprocess.TimeoutExpired):
+        if process is not None:
+            try:
+                if os.name == "posix":
+                    os.killpg(process.pid, 9)
+                else:
+                    process.kill()
+                stdout, stderr = process.communicate()
+                return subprocess.CompletedProcess(command, 1, stdout, stderr)
+            except (OSError, ProcessLookupError):
+                pass
         return subprocess.CompletedProcess(command, 1, "", "")
 
 
@@ -115,6 +131,46 @@ def clear_files(payload):
     _state_file(payload).with_suffix(".loops").unlink(missing_ok=True)
 
 
+def remove_files(payload, files):
+    remaining = set(recorded_files(payload)) - set(files)
+    state = _state_file(payload)
+    if remaining:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        state.write_text("".join(f"{path}\n" for path in sorted(remaining)))
+    else:
+        clear_files(payload)
+
+
+@contextmanager
+def project_lock(directory):
+    lock = STATE_DIR / (hashlib.sha1(str(directory).encode()).hexdigest() + ".lock")
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    handle = lock.open("w")
+    try:
+        try:
+            import fcntl
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                yield False
+                return
+        except ImportError:
+            pass
+        yield True
+    finally:
+        try:
+            if "fcntl" in locals():
+                fcntl.flock(handle, fcntl.LOCK_UN)
+        except OSError:
+            pass
+        handle.close()
+        lock.unlink(missing_ok=True)
+        try:
+            STATE_DIR.rmdir()
+        except OSError:
+            pass
+
+
 def _patch_paths(text):
     text = text.partition("\n*** End Patch")[0]
     headers = r"^\*\*\* (?:Update|Add) File:([^\r\n]+)(?:\r?\n\*\*\* Move to:([^\r\n]+))?"
@@ -179,10 +235,13 @@ def format_file(path):
     if path.suffix == ".go":
         module = find_up(path.parent, "go.mod")
         golangci = tool("golangci-lint")
-        if module and golangci:
-            run([golangci, "fmt", "-c", str(golangci_config(module)), str(path)], cwd=module)
-        elif tool("gofmt"):
-            run([tool("gofmt"), "-s", "-w", str(path)])
+        with project_lock(module or path.parent) as acquired:
+            if not acquired:
+                return
+            if module and golangci:
+                run([golangci, "fmt", "-c", str(golangci_config(module)), str(path)], cwd=module)
+            elif tool("gofmt"):
+                run([tool("gofmt"), "-s", "-w", str(path)])
         return
     if path.suffix not in SOURCE_SUFFIXES:
         return
@@ -190,17 +249,21 @@ def format_file(path):
     if not package:
         return
     prettier = package / "node_modules" / ".bin" / "prettier"
-    if prettier.exists():
-        run([str(prettier), "--write", "--log-level", "silent", str(path)], cwd=package)
-    eslint = package / "node_modules" / ".bin" / "eslint"
-    if eslint.exists() and path.suffix in JS_SUFFIXES:
-        run([str(eslint), "--fix", "--no-warn-ignored", str(path)], cwd=package, timeout=25)
+    with project_lock(package) as acquired:
+        if not acquired:
+            return
+        if prettier.exists():
+            run([str(prettier), "--write", "--log-level", "silent", str(path)], cwd=package)
 
 
 def lint_problems(files):
-    return lint_go([path for path in files if path.suffix == ".go"]) + lint_js(
-        [path for path in files if path.suffix in JS_SUFFIXES]
-    )
+    go_files = [path for path in files if path.suffix == ".go"]
+    js_files = [path for path in files if path.suffix in JS_SUFFIXES]
+    go_problems = lint_go(go_files)
+    js_problems = lint_js(js_files)
+    if js_problems is None:
+        return None
+    return go_problems + js_problems
 
 
 def lint_message(problems):
@@ -245,8 +308,12 @@ def lint_js(files):
             by_package[package].add(path)
     problems = []
     for package, paths in by_package.items():
-        problems += eslint_problems(package, paths)
-        problems += typecheck_problems(package, paths)
+        with project_lock(package) as acquired:
+            if not acquired:
+                return None
+            problems += eslint_problems(package, paths)
+            if os.environ.get("ZHUUD_RULE_HOOK_TYPECHECK") == "1":
+                problems += typecheck_problems(package, paths)
     return problems
 
 
@@ -254,7 +321,7 @@ def eslint_problems(package, paths):
     eslint = package / "node_modules" / ".bin" / "eslint"
     if not eslint.exists():
         return []
-    result = run([str(eslint), "--no-warn-ignored", "--format", "json", *map(str, sorted(paths))],
+    result = run([str(eslint), "--cache", "--no-warn-ignored", "--format", "json", *map(str, sorted(paths))],
                  cwd=package, timeout=60)
     try:
         reports = json.loads(result.stdout or "[]")

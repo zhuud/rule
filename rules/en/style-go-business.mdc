@@ -10,7 +10,7 @@ Depends on: [general rules](general.mdc) (if missing, read the [remote copy](htt
 
 ## Required checks before coding
 
-- `GO-01 MUST` Before coding, inspect the closest existing business entry point, its callers, data sources and tests. Answer all 11 questions below using evidence from files or symbols. Verify your answers before writing code. Explain why any item does not apply.
+- `GO-01 MUST` Before coding, inspect the closest existing business entry point, its callers, data sources and tests. Answer all 13 questions below using evidence from files or symbols. Verify your answers before writing code. Explain why any item does not apply.
 
 First verify what you can from the repository. For business semantics that still require a decision, follow “Requirements and clarification” in the general rules. Use the same table for reviews; no separate checklist is required.
 
@@ -23,10 +23,12 @@ First verify what you can from the repository. For business semantics that still
 | Query reuse | Does a shared business method already provide the data? What processing would a direct table query bypass? |
 | State ownership | Which business area owns and maintains this state? Which of its operations should you call? |
 | Data assembly | What data can you fetch in batches? Which keys should you use to index it? |
-| Method extraction | What distinct value does the new private method add? Would inlining it at the call site be clearer? |
+| Method extraction | How many production call sites does each new or retained private method have? Which responsibility in `GO-19` would be lost by inlining it under `GO-18`? |
 | Call layers | What business meaning or necessary responsibility does each layer add? What would you lose by removing it? |
 | Readability | Can you understand the full workflow, key branches and state changes from the main method alone? |
 | Scope of change | If the same business rule changes later, how many places will need updates? Which can you maintain together? |
+| Callers | Who calls each kept or new method in non-test code? |
+| Leftovers | After this flow change, which methods, constants, branches and parameters are no longer reachable? |
 
 ## 1. Directories and files
 
@@ -55,9 +57,9 @@ First verify what you can from the repository. For business semantics that still
 
 ## 4. Method extraction
 
-- `GO-18 SHOULD` Inline simple logic with a single production call site by default. Short conditions and one-off field mappings need no separate method.
-- `GO-19 SHOULD` Extract a method only to express a distinct business rule or operation, reuse logic already needed in multiple places, preserve an entire operation boundary such as a transaction or lock, or isolate complex details that obscure the main flow.
-- `GO-20 SHOULD NOT` Do not extract a method solely to shorten the main method, ease testing or anticipate future reuse.
+- `GO-18 SHOULD` Inline simple logic with one production call site by default. This includes short predicates or expressions (such as interval overlap), one-off field mappings, and loops that only skip nils, call an existing method per item and append results. Explain non-obvious boundaries at the call site.
+- `GO-19 SHOULD` Extract or keep a method for a concrete benefit: share the same rule across production call sites, protect a complete transaction or lock boundary, centralize a multi-branch decision, or isolate complexity that obscures the main flow. Giving a short predicate or loop a business name alone does not give it a distinct responsibility.
+- `GO-20 MUST NOT` Do not extract a method solely to shorten the main method, ease testing or anticipate future reuse. After inlining, test the production logic rather than copying the inlined condition or loop into the test.
 - `GO-21 SHOULD` Give each call layer a clear responsibility, such as making a business decision, translating a protocol or persisting data. Do not add wrappers that merely rename or forward calls to create more layers.
 - `GO-22 SHOULD NOT` Do not merge business rules that change for different reasons just because the code looks similar. In particular, avoid combining them into a catch-all method with a series of boolean parameters.
 - `GO-23 MUST` Match method names to actual behavior. Validation methods such as `Check` must not hide writes. For example, `Load` means fetching data and `Assemble` means putting it together.
@@ -96,3 +98,5 @@ For example, batch-fetch benefits, line items and eligible products by card ID f
 - `GO-45 SHOULD` Limit HTTP and RPC handlers, message consumers, scheduled jobs and manual compensation routines to their own inputs and trigger conditions. Reuse the same business operation. In compensation jobs, identify missed records and call the normal idempotent operation.
 - `GO-46 MUST` When the same business definition needs to be maintained in several places across Web, RPC, DAO and proto, add a comment with the fixed marker `联动(<短名>)` at each entry point, listing every file or symbol that must change together and the bounds of the definition.
 - `GO-47 MUST NOT` Do not remove or weaken permission checks, input validation, error handling, transactions or other consistency safeguards to simplify the business workflow. See `RISK-03`.
+- `GO-48 MUST` Every method, including exported methods and DAO methods, has at least one caller in non-test code. Delete methods referenced only by tests or only by methods that themselves have no callers; tests call the production method directly instead of keeping a wrapper for them.
+- `GO-49 MUST` After merging flows, replacing entry points, changing a state machine or moving a method, re-check the callers of the replaced method and of its dedicated constants, enum values, branches and parameters. Delete what is no longer reachable and list the deletions in the delivery note. Check callers before moving a method; do not keep an exported signature by default.

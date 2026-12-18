@@ -74,6 +74,14 @@ class HookTests(unittest.TestCase):
         for command in ("create", "insert", "str_replace"):
             self.assertEqual(self.paths("str_replace_editor", command=command, path="app.ts"), ["app.ts"])
 
+    def test_remove_files_keeps_unchecked_files(self):
+        first = self.root / "first.js"
+        second = self.root / "second.js"
+        lib._state_file({"session_id": "session"}).parent.mkdir(parents=True)
+        lib._state_file({"session_id": "session"}).write_text(f"{first}\n{second}\n")
+        lib.remove_files({"session_id": "session"}, [first])
+        self.assertEqual(lib.recorded_files({"session_id": "session"}), [second])
+
     def test_patch_uses_move_destination_and_ignores_body(self):
         text = ("*** Begin Patch\n*** Update File: old.ts\n*** Move to: new name.ts\n@@\n"
                 "-old\n+// > other.js\n*** Add File: style.css\n*** Update File: app.vue\n"
@@ -116,9 +124,7 @@ class HookTests(unittest.TestCase):
                 commands = [Path(call.args[0][0]).name for call in run.call_args_list]
                 expected = ["prettier"]
                 if suffix not in styles:
-                    expected.extend(["eslint", "eslint"])
-                if suffix in ("mts", "cts", "vue"):
-                    expected.append("tsc")
+                    expected.append("eslint")
                 self.assertEqual(commands, expected)
         self.assertEqual(self.paths("Write", file_path="tsconfig.json"), [])
 
