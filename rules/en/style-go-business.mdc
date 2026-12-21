@@ -10,93 +10,96 @@ Depends on: [general rules](general.mdc) (if missing, read the [remote copy](htt
 
 ## Required checks before coding
 
-- `GO-01 MUST` Before coding, inspect the closest existing business entry point, its callers, data sources and tests. Answer all 13 questions below using evidence from files or symbols. Verify your answers before writing code. Explain why any item does not apply.
+- `GO-01 MUST` Before coding, trace the closest production entry point to the relevant data sources and check callers and tests. For coding and reviews, check only the applicable rows against files or symbols. No itemized report is required. For unresolved business decisions, follow “Requirements and clarification” in the general rules.
 
-First verify what you can from the repository. For business semantics that still require a decision, follow “Requirements and clarification” in the general rules. Use the same table for reviews; no separate checklist is required.
-
-| Check | Questions to answer before coding |
+| Area of change | What to check |
 |---|---|
-| Business ownership | Which existing business area owns this change? Does it extend a capability, add a trigger or introduce an independent capability? |
-| File ownership | Which existing file is the best fit? If a new file is necessary, what distinct responsibility will it have? |
-| Method ownership | Which business object or entry point owns this method? Which business rule, if changed, would require updating it? |
-| Existing entry points | Which entry point already implements a similar workflow? What code can you reuse directly? |
-| Query reuse | Does a shared business method already provide the data? What processing would a direct table query bypass? |
-| State ownership | Which business area owns and maintains this state? Which of its operations should you call? |
-| Data assembly | What data can you fetch in batches? Which keys should you use to index it? |
-| Method extraction | How many production call sites does each new or retained private method have? Which responsibility in `GO-19` would be lost by inlining it under `GO-18`? |
-| Call layers | What business meaning or necessary responsibility does each layer add? What would you lose by removing it? |
-| Readability | Can you understand the full workflow, key branches and state changes from the main method alone? |
-| Scope of change | If the same business rule changes later, how many places will need updates? Which can you maintain together? |
-| Callers | Who calls each kept or new method in non-test code? |
-| Leftovers | After this flow change, which methods, constants, branches and parameters are no longer reachable? |
+| Ownership | Distinguish an extension, a new trigger and a separate capability. Identify the owning package, file and object. What needs independent maintenance in a new file? |
+| State changes | Identify the existing entry point and state owner. Check who decides eligibility, writes the change and coordinates follow-up actions. |
+| Query reuse | Check what the caller has and still needs before choosing a read path to reuse. What would a direct query bypass or a fresh read verify? |
+| Assembly and output | Check sources for primary, related and live data, keys for batch reads and grouping, and rules for order, duplicates, missing data and fallbacks. |
+| Methods and layers | Check production call sites for private methods. What responsibility would be lost by inlining or removing a layer (`GO-18`, `GO-19`, `GO-21`)? |
+| Main flow | Does the main method alone show key branches, state changes and failure paths? Is one rule implemented in multiple places? |
+| Reachability | Identify production callers or contracts for each affected method. Find methods, constants, branches and parameters made obsolete by a replacement. |
 
 ## 1. Directories and files
 
-- `GO-02 SHOULD` Organize directories by business domain. Do not create a package per table. Split a domain into subpackages only when it is complex and its responsibilities are stable. Do not create directories in advance just for symmetry.
-- `GO-03 SHOULD` Keep one complete business capability in each file. Do not split files by interface, function or technical step such as validation, loading or assembly.
-- `GO-04 SHOULD` Prefer extending an existing business file for new requirements. Reuse the original implementation when adding a trigger. Create a file only if you can name and maintain the new responsibility independently.
-- `GO-05 SHOULD` Keep entry points, implementations, dedicated validation, data assembly and helpers for the same business operation together where possible.
+- `GO-02 SHOULD` Follow the project’s layers. Organize Business packages by domain, not table. Split out a subpackage when a capability has a stable boundary and its own callers. Do not copy another project’s layer count or create directories for symmetry.
+- `GO-03 SHOULD` Organize a business file around an independently maintainable action or object. Several entry points for one capability can share a file. Do not split files by interface, function or technical step such as validation, loading or assembly.
+- `GO-04 SHOULD` Extend an existing file first. Connect new triggers to the original operation. If a use case has separate eligibility rules or a distinct lifecycle, isolate the differences in a new file and keep the shared flow where it is.
+- `GO-05 SHOULD` Keep entry points near their dedicated types, constants, validation and assembly. Assign ownership by which business rule makes them change together, not by which code used them first.
 - `GO-06 SHOULD NOT` Do not split a file or method solely because it reaches a fixed line count.
 - `GO-07 SHOULD` Name files for the business responsibility they own. Do not put code with no clear owner in files such as `common.go`, `helper.go`, `utils.go` or `builder.go`.
 
 ## 2. Method ownership
 
 - `GO-08 MUST` Make each business method’s owner clear from its receiver or the entry point it serves.
-- `GO-09 SHOULD` If a method depends on a business object’s state, capabilities or contract, make it a method of that object. If there is no natural receiver, use a package-level function per `ORG-05`.
-- `GO-10 SHOULD` Keep private implementations that serve only one business entry point in the same file as that entry point, not scattered across other business files.
-- `GO-11 SHOULD` Name methods using an action, an object and any necessary qualifiers. Omit what the package or receiver already conveys. Do not use prefixes such as `cfg`, `flow` or `biz` in place of clear business ownership.
-- `GO-12 SHOULD` When multiple business areas use the same capability, call the public method of the area that owns it rather than copying its implementation.
+- `GO-09 SHOULD` When steps share a validated set of changes, a snapshot or an index of related data, put behavior that depends on those data on the corresponding object. Without a natural receiver, use a package-level function per `ORG-05` rather than creating a `Business` type for every workflow.
+- `GO-10 SHOULD` Keep an entry point’s dedicated implementation in the same file. Sharing across files in a package does not require exporting. Export only for callers outside the package or to satisfy a contract.
+- `GO-11 SHOULD` Use an action, an object and necessary qualifiers. Omit what the package or receiver conveys. Use `By…` for a key or criterion, `For…` for a purpose, `List` for collection results and `Batch` for multiple inputs. See `NAME-04` for reads. Avoid filler prefixes such as `cfg`, `flow` and `biz`.
+- `GO-12 SHOULD` Reuse another business area’s capability through its public operation. When entry points differ only in preconditions or output, handle the differences at each entry point and share the business implementation. Do not call one protocol handler from another.
 - `GO-13 MUST` To change state owned by another business area, call the operation provided by the state owner. Do not bypass it by writing directly to the table.
 
 ## 3. Method order
 
-- `GO-14 SHOULD` Order declarations in business files as follows: types and necessary declarations → public entry points → private implementations → shared helpers.
-- `GO-15 SHOULD` Keep related methods adjacent within each group. Preserve the relative order of methods declared in an interface. Arrange private implementations in the order their entry point executes them.
+- `GO-14 SHOULD` Start business files with necessary types, constants and constructors, then group methods by capability. Start each group with its public entry points. Preserve the relative order of methods declared in an interface.
+- `GO-15 SHOULD` Place dedicated implementations directly after their entry point in order of first call or branch appearance. For shared implementations, put the related entry points together first, followed by the shared code. Do not collect all private methods at the end of the file.
 - `GO-16 SHOULD` Use the same sequence for similar business entry points: validate → read → process → return. Omit unnecessary steps.
-- `GO-17 SHOULD NOT` Do not mechanically sort methods alphabetically, by length or by technical category.
+- `GO-17 SHOULD NOT` Do not sort mechanically by name, length or visibility. For Model/DAO, follow existing templates and extension points rather than the business file order.
 
 ## 4. Method extraction
 
-- `GO-18 SHOULD` Inline simple logic with one production call site by default. This includes short predicates or expressions (such as interval overlap), one-off field mappings, and loops that only skip nils, call an existing method per item and append results. Explain non-obvious boundaries at the call site.
-- `GO-19 SHOULD` Extract or keep a method for a concrete benefit: share the same rule across production call sites, protect a complete transaction or lock boundary, centralize a multi-branch decision, or isolate complexity that obscures the main flow. Giving a short predicate or loop a business name alone does not give it a distinct responsibility.
+- `GO-18 SHOULD` Inline simple logic with one production call site by default: short predicates, one-off field mappings or loops that only skip nils, call an existing method per item and append results. Explain non-obvious boundaries at the call site.
+- `GO-19 SHOULD` Extract methods to share a rule. With a single call site, extraction should preserve a transaction or lock boundary, centralize a multi-branch decision or isolate complexity that obscures the main flow. Naming a short predicate or loop alone is not a separate responsibility.
 - `GO-20 MUST NOT` Do not extract a method solely to shorten the main method, ease testing or anticipate future reuse. After inlining, test the production logic rather than copying the inlined condition or loop into the test.
-- `GO-21 SHOULD` Give each call layer a clear responsibility, such as making a business decision, translating a protocol or persisting data. Do not add wrappers that merely rename or forward calls to create more layers.
+- `GO-21 SHOULD` Judge a call chain by responsibilities, not depth. Protocol adaptation, selecting a fixed view, business decisions and persistence can each justify a layer. Omit layers that merely rename and forward calls unchanged unless required by a contract.
 - `GO-22 SHOULD NOT` Do not merge business rules that change for different reasons just because the code looks similar. In particular, avoid combining them into a catch-all method with a series of boolean parameters.
-- `GO-23 MUST` Match method names to actual behavior. Validation methods such as `Check` must not hide writes. For example, `Load` means fetching data and `Assemble` means putting it together.
+- `GO-23 MUST` Match names to effects. `Check` and `Validate` must not hide database writes, remote batch creation or message delivery. Perform those actions explicitly in the main flow.
 
-## 5. Data access
+## 5. Business, Model and query reuse
 
-- `GO-24 SHOULD` Let Business decide what to query and which states allow changes. Business owns the rules, coordination across tables, transaction boundaries and interpretation of results.
-- `GO-25 SHOULD` Let Model/DAO handle how to read and write data. Encapsulate fields, conditions, sorting, pagination, batch reads and writes, and atomic updates. Return records, a match indicator or the number of affected rows.
-- `GO-26 SHOULD` Prefer existing business queries. Do not bypass permission filters, reads from the source on cache misses, state merging or handling of related data.
+- `GO-24 SHOULD` Business decides who may read what, when data is valid and which changes are allowed. Translate business concepts into filter values or expected states. Own cross-table coordination, transaction boundaries and result interpretation. Leave SQL details to the data layer.
+- `GO-25 SHOULD` Model maps records. DAO encapsulates column selection, parameter binding, ordering, pagination, batch operations and atomic updates. Return records, a match indicator or affected row counts. Both roles may live in `models`. The data layer does not decide presentation, retries or notifications.
+- `GO-26 SHOULD` Prefer existing business queries with matching semantics. Different identifiers can share a batch read path, but do not add a primary-key lookup just to unify entry points. Fetch only cache misses from the source. Apply the same access filters and state merging to hits, fetched data and permitted partial results.
 - `GO-27 MAY` Business can call Model/DAO directly without loading full details when it needs only raw fields from one table, the read serves only the current use case and it bypasses no business processing.
-- `GO-28 MUST` When multi-table reads, cache handling, data filtering or assembly of related data recur, compare data scope, permissions, state definitions, freshness, transactions and handling of missing data before deciding what to share.
-- `GO-29 SHOULD` Maintain each query definition in one place. Share filters between list and count queries. Do not rebuild query conditions in Business that belong in Model/DAO.
-- `GO-30 SHOULD NOT` Do not create a separate set of DAOs for each business interface.
-- `GO-31 SHOULD` Keep reads separate when permission scopes or transaction contexts differ, or when you must verify the latest state before writing, while holding a lock or before sending. Do not reuse results just because the table or DAO method is the same.
+- `GO-28 MUST` For similar queries, caching, filtering or assembly, first compare scope, permissions, state semantics, freshness, transaction context and missing-data handling. Pass matching records to the shared implementation and fetch only missing data. Do not convert records back to IDs to read them again.
+- `GO-29 SHOULD` In Business, share filter semantics across lists, counts and exports. For time-dependent states, use the same reference instant and interval boundaries for filtering and display. In DAO, share base predicates (including set membership) and apply ordering, pagination or cursors only where needed.
+- `GO-30 SHOULD NOT` Do not create a separate DAO for each endpoint. Name fixed queries by key or condition. For combinations, use a filter object and build predicates in one place rather than passing the same `where`, column names and order strings repeatedly from Business.
+- `GO-31 SHOULD` Read separately for different access scopes or transaction contexts, or to confirm current state before writing, under a lock or before sending. Batch prefiltering narrows candidates but does not replace the final decision.
 
 ## 6. Data assembly
 
-- `GO-32 SHOULD` Fetch primary data first. Distinguish between a query failure, no match and an empty list. If there is no primary data, return early without querying related data.
-- `GO-33 SHOULD` Collect and deduplicate related keys, fetch dependencies in batches, then assemble the data in memory. Deduplicate only query keys; preserve the meaning of duplicate items in the results.
-- `GO-34 SHOULD` Build one-to-one or one-to-many indexes with a `map`. Return results in the order of the primary list or input IDs, not `map` iteration order.
-- `GO-35 MUST NOT` Do not query the database, access the cache or make RPC calls per item in a standard list assembly loop, even indirectly through helpers.
-- `GO-36 SHOULD` Make data-fetching methods explicitly responsible for I/O. By default, assembly, formatting and conversion methods perform no I/O and process only the data passed to them.
-- `GO-37 SHOULD` Distinguish required from optional associations. Specify whether to return an error, skip the item or keep the default value when related data is missing. Do not treat a dependency failure as empty data.
-- `GO-38 SHOULD` Reuse the same base data and business definitions for lists, details and exports. Load extra data and trim fields to suit each use case.
-- `GO-39 MUST` For large batch queries, specify the batch size, concurrency limit and how to handle failures. See `RISK-01`.
+- `GO-32 SHOULD` Distinguish query failures, single-record misses and empty pages. Keep the known total on an empty page and skip related reads. For an empty candidate set, return an empty result or an error. Do not widen the query by treating the filter as absent.
+- `GO-33 SHOULD` Follow data dependencies: fetch primary records, collect related keys, deduplicate them, fetch in batches and assemble in memory. Deduplicate only query keys. Follow the output contract for duplicates and placeholders.
+- `GO-34 SHOULD` Index one-to-one data by key with an explicit duplicate policy. Group one-to-many data by key. Use nested indexes or a composite key if child keys are unique only within a parent. Return results in primary list or input order, not `map` iteration order.
+- `GO-35 MUST NOT` Do not query a database, read a cache or call RPCs per item during ordinary list assembly, even through single-item entry points or helpers. Concurrent per-item reads are not a batch.
+- `GO-36 SHOULD` Make I/O explicit in `Load` and `Fetch`. `Index`, `Build`, `Assemble` and format conversions use only supplied data. `Fill` signals in-place enrichment.
+- `GO-37 SHOULD` Do not mutate inputs shared by other views when sorting, trimming or filling fields (see `CONC-05`).
+- `GO-38 SHOULD` For a missing association, return an error, skip the item or keep the default as the contract specifies.
+- `GO-39 SHOULD` Call failures, unexpectedly empty responses and downstream business errors are not misses. Propagate required dependency failures. For optional data, let Business specify the fallback scope and defaults.
+- `GO-40 SHOULD` Share business definitions across lists, details and exports, fetching only the fields and associations needed. Use snapshots for historical facts. Fetch only designated live fields; do not reconstruct history from current configuration.
+- `GO-41 MUST` For large batch queries, specify the batch size, concurrency limit and how to handle failures. See `RISK-01`.
 
-For example, batch-fetch benefits, line items and eligible products by card ID for both card lists and card details. Filter out hidden line items in the user view but keep anomalous rows on the edit page. An export that needs only coupon statistics does not load full details.
+For example, a card opening list already has benefit items, so accumulate coupon statistics while grouping them. An export reads only the columns needed for statistics. Share the accumulation rule without querying again for the list or loading full details per export row.
 
 ## 7. Business logic
 
-- `GO-40 MUST` Make the entire business workflow clear from the main method alone, including key decisions, dependency calls, state changes and failure handling. Delegate implementation details as needed.
-- `GO-41 SHOULD` Write steps in execution order. Prefer early returns to reduce nesting when there is nothing more to do after a validation failure, a dependency failure or an empty result.
-- `GO-42 SHOULD` Organize multi-step writes as follows: validate the request → load current state → check whether the operation is allowed and whether it is a duplicate → prepare changes → write and check the affected row count or result → handle post-commit side effects.
-- `GO-43 SHOULD` Define idempotency conditions, concurrency conflict handling and allowed state transitions for writes. Identify which writes must succeed in one transaction and which operations can be retried independently after commit. See `FLOW-05` for transaction handling.
-- `GO-44 SHOULD` Coordinate cache invalidation, message sending and compensation in the business operation responsible for the change rather than scattering them across entry points.
-- `GO-45 SHOULD` Limit HTTP and RPC handlers, message consumers, scheduled jobs and manual compensation routines to their own inputs and trigger conditions. Reuse the same business operation. In compensation jobs, identify missed records and call the normal idempotent operation.
-- `GO-46 MUST` When the same business definition needs to be maintained in several places across Web, RPC, DAO and proto, add a comment with the fixed marker `联动(<短名>)` at each entry point, listing every file or symbol that must change together and the bounds of the definition.
-- `GO-47 MUST NOT` Do not remove or weaken permission checks, input validation, error handling, transactions or other consistency safeguards to simplify the business workflow. See `RISK-03`.
-- `GO-48 MUST` Every method, including exported methods and DAO methods, has at least one caller in non-test code. Delete methods referenced only by tests or only by methods that themselves have no callers; tests call the production method directly instead of keeping a wrapper for them.
-- `GO-49 MUST` After merging flows, replacing entry points, changing a state machine or moving a method, re-check the callers of the replaced method and of its dedicated constants, enum values, branches and parameters. Delete what is no longer reachable and list the deletions in the delivery note. Check callers before moving a method; do not keep an exported signature by default.
+- `GO-42 MUST` Show key decisions, dependency calls, state changes and failure handling in the main method. Readers must be able to tell which branches continue, skip, stop or compensate without expanding each private method.
+- `GO-43 SHOULD` Write in execution order and return early on failure or when no further work is needed. When combinations of states determine the next step, a side-effect-free `decide…` can return an explicit action for the main flow to execute instead of several booleans to interpret.
+- `GO-44 SHOULD` Organize multi-step writes as validation → read current state → check eligibility and duplicates → determine inserts, updates and removals → write and verify results → handle post-commit actions. For edits, verify ownership, match existing rows by stable business keys and specify writable columns and intentional zero values.
+- `GO-45 SHOULD` Use one transaction for same-database writes that must be atomic (see `FLOW-05`). Separate the writes that must succeed in that transaction from the operations that can be retried independently after commit.
+  - Concurrency: condition updates on the prior state or version, or recheck under a lock.
+  - Outcome: interpret zero affected rows, partial success and unique-key conflicts per the write contract. Treat a replay as successful only after confirming the expected result for the same business key.
+- `GO-46 SHOULD` The change owner coordinates cache invalidation, messages and compensation. Run commit-dependent actions only for records successfully committed. An aggregate row count alone does not justify notifying every candidate. Reliable delivery requires a recoverable record, not just a post-commit callback.
+- `GO-47 SHOULD` HTTP and RPC handlers, consumers, commands and scheduled jobs handle protocol validation, trusted identity and tenant context, triggers and response adaptation. Keep shared business validation in Business. Compensation identifies gaps and reuses the normal idempotent operation.
+- `GO-48 MUST` When the same business definition needs to be maintained in several places across Web, RPC, DAO and proto, add a comment with the fixed marker `联动(<短名>)` at each entry point, listing every file or symbol that must change together and the bounds of the definition.
+- `GO-49 MUST NOT` Do not weaken the safeguards in `RISK-03` when consolidating entry points, inlining code or batching operations.
+- `GO-50 MUST` Every method, including exported and DAO methods, needs a production caller or a contractual basis. Check interface dispatch, route registration, callbacks and external contracts as well as direct calls. References from tests or dead code alone do not count. Test the production path.
+- `GO-51 MUST` When merging flows, replacing entry points, changing state machines or moving methods, check callers and compatibility per `CHG-01`.
+- `GO-52 MUST` If external use is unknown, do not remove a method solely because the repository has no references to it. Remove methods once confirmed unreachable in production and no longer needed for contracts or compatibility. Clean up obsolete constants, enum values, branches and parameters. List removals in the delivery note.
+
+## 8. Batch jobs and messages
+
+- `GO-53 SHOULD` Match cursor fields and directions to a stable sort, using a unique tie-breaker. Advance strictly past the last row of the original page, not the filtered results. Distinguish a page with no candidates, normal completion and an interrupted scan.
+- `GO-54 SHOULD` Distinguish batch read failures from individual item failures. Define when to stop, how to retain progress and how to retry. Dry runs reuse the real decisions without persisting business data or triggering external writes.
+- `GO-55 SHOULD` Distinguish acceptance, final success, explicit failure and unknown outcomes. A timeout or failed local write-back does not mean the action never ran. Check the idempotency key or authoritative state before replay and prevent late acknowledgments from overwriting later changes.
