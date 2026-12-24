@@ -30,6 +30,12 @@
 
 不自动重放任何写步骤。用 `bug-actions` 或 `bug-detail` 重新核对引用、身份、状态；创建无引用时从「我创建的」结合标题、时间、关联需求和附件人工核对。`bugs --mine` 按处理人筛选，查不到不是创建失败的证明。写入应答的 -999/401/403 记为 `rejected` 并归入 `PM_BUG_*_REJECTED`；创建应答业务码 1000 可能发生在 Jira 已建单之后，记为 `unknown`（`PM_BUG_CREATE_UNCERTAIN`）；读回时遇到则归入 `*_UNVERIFIED`。登录失效（`AUTH_REQUIRED`，含 403）先由本人恢复登录，再只读核对。
 
+## 进入排期
+
+`schedule-enter --issue <需求>` 只预览，不创建排期。执行须带预览哈希和独立幂等键。命令从需求详情读取唯一的「进入排期」动作，只允许空表单、目标为「待排期」；不按状态文案猜测，不写死动作 ID。执行时复查计划，经本人身份校验后向 `/api/issue/update-status` 提交 project、issue_id、issue_key、transition_id。
+
+流转可能改变工作流状态，即使前后同名。若首次读回与原需求身份、状态 ID 和开关完全一致，仅补查一次详情，不重发流转。以读回的 `current` 为准：需求身份、目标状态 ID 和可排期标志必须同时匹配。`unknown` 或 `unverified` 时保留键，先只读核对，不重放、不继续追加。
+
 ## 改删既有排期
 
 `schedule-edit` / `schedule-del` 只按 `--issue` 与 `--id` 操作一条未删除的需求排期，默认预览，零副作用。预览与执行都实时读取 `/api/scheduling/temp-detail`（传 `id` 时只返回这一条）；`plan_hash` 覆盖整条当前记录、请求体与副作用说明，执行前重新生成，任一字段变化报 `PLAN_CHANGED` 且不写入。执行同样需要 `--execute <plan_hash> --idempotency-key KEY`，由本机账本防重放、发送前做身份核对，写后按 ID 读回：删除须读不到该条，修改须逐字段等于请求；不符记为 `unverified`（`RECONCILE_REQUIRED`），不自动重试。

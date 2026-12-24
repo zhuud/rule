@@ -12,8 +12,9 @@ These rules bind handwritten code only and never override an existing public API
 
 ## 1. Tooling and versions (TOOL)
 
-- `TOOL-01 MUST`〔lint〕 Before delivering, confirm on the affected packages that `golangci-lint fmt --diff` prints nothing and that `golangci-lint run`, `go vet` and `go test` pass; add `-race` to `go test` when the change touches concurrency.
-- `TOOL-02 MUST` Write new code in the current form that the `go` version in `go.mod` already provides, never the old form in the left column below. With a Go 1.26+ toolchain, self-check with `go fix -diff <package>`: new code should draw no rewrite suggestions.
+- Follow section 6 of the general rules for routine verification. Do not finish each edit with `gofmt -w` or `go build`. For targeted tests, limit `go test` to the relevant packages and cases.
+- `TOOL-01 MUST`〔lint〕 At pre-commit and in CI, `golangci-lint fmt --diff` must print nothing and `golangci-lint run`, `go vet` and `go test` must pass; add `-race` for concurrency changes.
+- `TOOL-02 MUST` Write new code in the current form that the `go` version in `go.mod` already provides, never the old form in the left column below. With Go 1.26+, run `go fix -diff <package>` at pre-commit or in CI; new code should draw no rewrite suggestions.
 
 | Old form | Current form | Since |
 |---|---|---|

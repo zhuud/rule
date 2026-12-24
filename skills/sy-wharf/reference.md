@@ -1,5 +1,22 @@
 # 安装与调用
 
+## instance-create
+
+按同应用同环境的在用实例自动选模板。Consumer、RPC、Web 是 Deployment 的启动方式，Cron 使用 CronJob；其他部署型服务可用 `deployment` 原样复制业务命令。只支持普通实例，不开多分区。
+
+```sh
+S="$HOME/.agents/skills/sy-wharf"
+"$S/bin/sy-wharf" instance-create --business qzy --app prime-saas --env test --instance test-consumer-example --kind consumer --task exampleGroup --remark 示例消费者
+"$S/bin/sy-wharf" instance-create --business qzy --app prime-saas --env test --instance test-rpc-example --kind rpc --remark 示例RPC
+"$S/bin/sy-wharf" instance-create --business qzy --app prime-saas --env test --instance test-cron-example --kind cron --task exampleTask --schedule "*/5 * * * *" --remark 示例定时任务
+```
+
+默认只预览。Cron 必须弹窗询问超时，默认 3600 秒，未答不提交。首次省略 `--timeout-seconds` 时 `timeout_confirmation_required=true`、`eligible=false`。确认后显式加 `--timeout-seconds 3600` 或用户指定秒数，重新获取 plan_id。执行超时对应 `spec.jobTemplate.spec.activeDeadlineSeconds`；默认 `backoffLimit=0` 和 `restartPolicy=Never`，不改 `startingDeadlineSeconds`。
+
+来源按同应用、同环境、实际负载和命令校验，优先标准实例名、目标名匹配程度和更新时间，最多核验 8 个候选；可用 `--cluster`、`--namespace` 或 `--source` 精确限定。仅标准单主容器。Cron 使用五段调度与 Forbid，Consumer 使用单个消费组名。保留 env、volumes、volumeMounts、镜像、资源和 initContainers 原文。模板不兼容则停止，不复制其他环境配置。
+
+只在获明确授权且预览匹配后追加 `--execute --plan <plan_id> --idempotency-key <唯一操作键>`。实际提交前重新选模并比较配置摘要。执行命令只调用一次实例创建接口，读回核对环境、集群、命名空间、模板、备注及完整 YAML。`verified=true` 不代表已经部署；以实例审核、部署状态为准。结果不明时只读核查，禁止换键重提。
+
 ## 安装与登录
 
 macOS/Linux，Python 3.9+，公司内网/VPN。**登录态由 `sy-sso` 提供**：把 `skills/sy-sso/` 与 `skills/sy-wharf/` 一起装进 `~/.agents/skills/`（仓库安装器会同时处理），`sy-wharf` 默认找同级目录的 `sy-sso`，其他布局用 `SY_SSO_HOME` 指向 `sy-sso` 目录。`sy-sso` 需同时带 `sy_sso/bridge.py`（退出码、状态目录、输出编码与脱敏、`FailureMapper` 的唯一来源）。

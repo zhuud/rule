@@ -85,7 +85,7 @@ Claude Code 使用 [英文规则入口](rules/en/general.mdc)，回复语言跟�
 
 Cursor 重装时会清理指向本仓库已删除规则的同名软链。早期安装若使用了文件副本，重装时会保留该副本。
 
-Claude 安装器直接把 Skill 安装到共享目录 `~/.agents/skills/`。Hook 脚本位于 `~/.claude/hooks/`，其中 `claude-format.py` 在 `Edit`、`Write` 后执行，`claude-lint.py` 在 `Stop` 时执行。重装会迁移旧版生成的规则和 Hook 注册项。设置 `CLAUDE_CONFIG_DIR` 可替换 `~/.claude/`，共享 Skill 目录始终使用 `~/.agents/skills/`。
+Claude 安装器直接把 Skill 安装到共享目录 `~/.agents/skills/`。`~/.claude/hooks/claude-format.py` 在 `Edit`、`Write` 后执行。重装会迁移旧版生成的规则和 Hook 注册项。设置 `CLAUDE_CONFIG_DIR` 可替换 `~/.claude/`，共享 Skill 目录始终使用 `~/.agents/skills/`。
 
 ### DeepSeek Harness
 
@@ -97,15 +97,33 @@ Claude 安装器直接把 Skill 安装到共享目录 `~/.agents/skills/`。Hook
 (cd "$HOME/.dsh/profiles/desktop" && pnpm add --save-exact @deepseek-ai/dsh-hooks-claude-code@0.3.0-rc.1 @deepseek-ai/dsh-hook-protocol@0.3.0-rc.1)
 ```
 
-重启 DSH 后，在有格式化工具的临时项目中编辑源码，检查 `PostToolUse` 是否格式化、`Stop` 是否返回 lint 反馈。`str_replace_editor` 的 `view` 不计入编辑。`bash` 只尝试识别简单输出重定向或补丁，不追踪任意脚本的副作用。
+重启 DSH 后，在有格式化工具的临时项目中编辑源码，检查 `PostToolUse` 是否格式化。`str_replace_editor` 的 `view` 不计入编辑。`bash` 只尝试识别简单输出重定向或补丁，不追踪任意脚本的副作用。
 
 ### 格式化与 lint
 
-- Cursor 编辑后格式化，不记录待 lint 的文件。Claude Code、Codex 和 DeepSeek 按会话记录文件，在 Stop 时检查；Codex 和 DeepSeek 最多要求返工 3 轮。
+四端 Hook 只在编辑后格式化，不记录待检查清单，也不在 AI 回复结束时跑 lint 或要求返工。重装会移除本仓库旧版 `Stop` / `stop` 注册项，保留其他 Hook。安装器不修改 Git 配置或业务项目的 CI。
+
+[通用规则第 6 节](rules/general.mdc#6-证据与验证)另行约束 AI 主动执行的命令：日常改动默认静态审查，不重复格式化或自动编译。缺陷修复、重大风险和关键链路保留针对性测试，按用户要求或项目门禁执行的检查不受影响。规则不是终端命令拦截器。
+
 - Go 优先使用目标项目的 golangci-lint 配置，否则使用[仓库模板](lint/golangci.yml)。命名检查不能区分 `UserId` 和 `UserID`，团队的 `Id` 约定仍需评审。
-- 前端 Hook 查找目标项目 `node_modules/.bin` 中的 Prettier、ESLint 和类型检查器，不会替项目安装它们。`.sass` 与 `.scss` 都进入格式化流程；缩进式 Sass 需要项目的格式化工具支持。
+- 前端 Hook 只调用目标项目 `node_modules/.bin` 中的 Prettier，不安装依赖。`.sass` 与 `.scss` 都进入格式化流程；缩进式 Sass 需要项目的格式化工具支持。
 - [ESLint 模板](lint/eslint.config.mjs) 需按项目合并；纯 JS 无需类型服务，TS 和 Vue 需要 tsconfig 覆盖。
-- Hook 是本地反馈，不替代项目 CI。`〔lint〕` 表示规则有对应的检查项，不保证所有语义或例外都能由工具判定。
+- `〔lint〕` 表示规则有对应的检查项，不保证所有语义或例外都能由工具判定。
+
+### 提交前和 CI 执行完整 lint
+
+按[项目接入方式](#新项目或团队引用)把本仓库固定到 `.tools/rule`。在业务项目的 Git `pre-commit` 钩子和 CI 检查步骤中分别调用[同一脚本](scripts/lint.py)，任一失败都应阻止提交或合并。已有钩子请合并命令，不要覆盖原有检查。
+
+```sh
+# 在业务项目根目录执行，CI 需先检出子模块并准备好项目依赖
+python3 .tools/rule/scripts/lint.py || exit $?
+```
+
+脚本检查当前工作目录的完整项目，不限于 Git 暂存内容。多模块项目请分别在各模块根目录调用并调整脚本路径。
+
+- `go.mod`：运行 `golangci-lint run ./...`，默认设置子进程 `GOMAXPROCS=2`，可用同名环境变量覆盖。
+- `package.json`：运行项目本地 `eslint .`；有 `tsconfig.json` 时再用项目的 `vue-tsc --noEmit` 或 `tsc --noEmit` 检查当前配置。只通过 `references` 聚合子项目时，请保留项目自己的构建和类型检查步骤，脚本不会递归构建引用链。
+- 缺少适用的工具、不是上述项目或检查失败时返回非零。脚本不替代项目的格式校验、单测或构建。
 
 ## 维护与验证
 

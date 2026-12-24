@@ -47,23 +47,34 @@ class HookTests(unittest.TestCase):
                 format_file.assert_not_called()
         self.assertFalse(lib.STATE_DIR.exists())
 
-    @patch.object(lib, "format_file")
-    def test_format_and_state_by_client(self, format_file):
-        source = self.root / "cursor.js"
+    def setup_package(self):
+        (self.root / "package.json").write_text("{}")
+        (self.root / "tsconfig.json").write_text("{}")
+        tools = self.root / "node_modules/.bin"
+        tools.mkdir(parents=True)
+        for name in ("prettier", "eslint", "tsc"):
+            (tools / name).touch()
+        return tools / "prettier"
+
+    @patch.object(lib, "run")
+    def test_format_only_by_client(self, run):
+        prettier = self.setup_package()
+        source = self.root / "app.ts"
         source.touch()
-        self.run_format("cursor", conversation_id="session", file_path=source.name, workspace_roots=[str(self.root)])
-        format_file.assert_called_once_with(source)
-        self.assertFalse(lib.STATE_DIR.exists())
-        for client, tool, key in (("codex", None, "file_path"), ("claude", "Edit", "filePath"),
-                                  ("deepseek", "write", "file_path")):
+        for client, payload in (
+            ("cursor", {"conversation_id": "session", "file_path": source.name, "workspace_roots": [str(self.root)]}),
+            ("codex", {"tool_input": {"file_path": source.name}}),
+            ("claude", {"tool_name": "Edit", "tool_input": {"filePath": source.name}}),
+            ("deepseek", {"tool_name": "write", "tool_input": {"file_path": source.name}}),
+        ):
             with self.subTest(client=client):
-                source = self.root / f"{client}.js"
-                source.touch()
-                format_file.reset_mock()
-                self.run_format(client, session_id="session", cwd=str(self.root), tool_input={key: source.name},
-                                **({"tool_name": tool} if tool else {}))
-                format_file.assert_called_once_with(source)
-                self.assertEqual(lib.recorded_files({"session_id": "session", "_hook_client": client}), [source])
+                run.reset_mock()
+                if client != "cursor":
+                    payload.update(session_id="session", cwd=str(self.root))
+                self.run_format(client, **payload)
+                run.assert_called_once_with([str(prettier), "--write", "--log-level", "silent", str(source)],
+                                            cwd=self.root)
+                self.assertFalse(lib.STATE_DIR.exists())
 
     def paths(self, tool, **data):
         payload = {"cwd": str(self.root), "tool_name": tool, "tool_input": data}
@@ -73,14 +84,6 @@ class HookTests(unittest.TestCase):
         self.assertEqual(self.paths(None, command="view", path="app.ts"), [])
         for command in ("create", "insert", "str_replace"):
             self.assertEqual(self.paths("str_replace_editor", command=command, path="app.ts"), ["app.ts"])
-
-    def test_remove_files_keeps_unchecked_files(self):
-        first = self.root / "first.js"
-        second = self.root / "second.js"
-        lib._state_file({"session_id": "session"}).parent.mkdir(parents=True)
-        lib._state_file({"session_id": "session"}).write_text(f"{first}\n{second}\n")
-        lib.remove_files({"session_id": "session"}, [first])
-        self.assertEqual(lib.recorded_files({"session_id": "session"}), [second])
 
     def test_patch_uses_move_destination_and_ignores_body(self):
         text = ("*** Begin Patch\n*** Update File: old.ts\n*** Move to: new name.ts\n@@\n"
@@ -105,27 +108,29 @@ class HookTests(unittest.TestCase):
         self.assertEqual(self.paths("Edit", file_path="app.js", command="echo result > not.js"), ["app.js"])
 
     @patch.object(lib, "run")
+    @patch.object(lib, "tool", return_value="golangci-lint")
+    def test_go_format_only(self, tool, run):
+        (self.root / "go.mod").touch()
+        config = self.root / ".golangci.yml"
+        config.touch()
+        source = self.root / "main.go"
+        source.touch()
+        lib.format_edited_files({"tool_input": {"file_path": str(source)}})
+        tool.assert_called_once_with("golangci-lint")
+        run.assert_called_once_with(["golangci-lint", "fmt", "-c", str(config), str(source)], cwd=self.root)
+        self.assertFalse(lib.STATE_DIR.exists())
+
+    @patch.object(lib, "run")
     def test_module_suffixes(self, run):
-        (self.root / "package.json").write_text("{}")
-        (self.root / "tsconfig.json").write_text("{}")
-        tools = self.root / "node_modules/.bin"
-        tools.mkdir(parents=True)
-        for name in ("prettier", "eslint", "tsc"):
-            (tools / name).touch()
-        run.return_value.stdout = "[]"
-        styles = ("css", "scss", "sass", "less")
-        for suffix in ("mjs", "cjs", "mts", "cts", "vue", *styles):
+        prettier = self.setup_package()
+        for suffix in ("mjs", "cjs", "mts", "cts", "vue", "css", "scss", "sass", "less"):
             with self.subTest(suffix=suffix):
                 source = self.root / f"mod.{suffix}"
                 source.touch()
                 run.reset_mock()
                 lib.format_edited_files({"tool_input": {"file_path": str(source)}})
-                lib.lint_problems([source])
-                commands = [Path(call.args[0][0]).name for call in run.call_args_list]
-                expected = ["prettier"]
-                if suffix not in styles:
-                    expected.append("eslint")
-                self.assertEqual(commands, expected)
+                run.assert_called_once_with([str(prettier), "--write", "--log-level", "silent", str(source)],
+                                            cwd=self.root)
         self.assertEqual(self.paths("Write", file_path="tsconfig.json"), [])
 
 

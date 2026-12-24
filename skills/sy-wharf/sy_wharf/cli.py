@@ -9,9 +9,9 @@ from contextlib import closing
 from . import common
 from .common import MAX_OUTPUT, KEY, WharfError, state_dir, encode, exit_code
 from .client import Session, auth_command
-from . import build, buildlog, deploy, discovery, pods, terminal, workorder, release
+from . import build, buildlog, instance_create, deploy, discovery, pods, terminal, workorder, release
 
-WRITE_COMMANDS = frozenset(("build-create", "image-deploy", "workorder-approve", "workorder-deploy", "build", "ship"))
+WRITE_COMMANDS = frozenset(("instance-create", "build-create", "image-deploy", "workorder-approve", "workorder-deploy", "build", "ship"))
 
 
 class Parser(argparse.ArgumentParser):
@@ -20,7 +20,7 @@ class Parser(argparse.ArgumentParser):
 
 
 def parser():
-    root = Parser(prog="sy-wharf", description="Wharf 定位、Pod、构建、镜像部署与工单；写操作默认预览")
+    root = Parser(prog="sy-wharf", description="Wharf 定位、创建实例、Pod、构建、镜像部署与工单；写操作默认预览")
     subs = root.add_subparsers(dest="command", required=True)
     for name, desc in (("login", "复用 sy-sso 登录态或在需要时本人扫码"), ("status", "验证 Wharf 身份，不发起登录")):
         subs.add_parser(name, help=desc)
@@ -31,6 +31,7 @@ def parser():
     locate.add_argument("--keyword", help="搜索应用或仓库名称，只返回候选")
     locate.add_argument("--env", help="精确环境标识；省略列出全部环境")
     pods.register(subs)
+    instance_create.register(subs)
     build.register(subs)
     buildlog.register(subs)
     deploy.register(subs)
@@ -81,6 +82,8 @@ def execute_once(api, args, action):
 
 
 def dispatch(api, args):
+    if args.command == "instance-create":
+        return instance_create.run(api, args)
     if args.command == "locate":
         return discovery.locate(api, args)
     if args.command == "instance-pods":

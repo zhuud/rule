@@ -6,7 +6,7 @@ from sy_sso.bridge import EXIT_CODES as _BASE_EXIT_CODES, output
 from .common import MAX_OUTPUT, PMError
 from .transport import Session, status
 from .ledger import execute_once
-from . import reads, writes, flow, aggregate, scheduling, schedule_edit
+from . import reads, writes, flow, aggregate, scheduling, schedule_edit, schedule_enter
 
 EXIT_CODES = {**_BASE_EXIT_CODES, "AMBIGUOUS": 3}
 
@@ -21,7 +21,7 @@ def parser():
     subs = root.add_subparsers(dest="command", required=True)
     for name, desc in (("login", "由 sy-sso 为 PM 建立登录态；需要时本人飞书扫码"), ("status", "验证 PM 身份，不发起登录")):
         subs.add_parser(name, help=desc)
-    for module in (reads, writes, flow, aggregate, scheduling, schedule_edit):
+    for module in (reads, writes, flow, aggregate, scheduling, schedule_edit, schedule_enter):
         module.register(subs)
     return root
 
@@ -48,11 +48,12 @@ def main(argv=None, session=Session):
                         result = scheduling.run(api, args)
                     else:
                         result = execute_once(api, args, [args.fields_file], lambda frozen: scheduling.run(api, frozen))
-                elif args.command in schedule_edit.COMMANDS:
+                elif args.command in schedule_edit.COMMANDS or args.command == "schedule-enter":
+                    run = schedule_enter.run if args.command == "schedule-enter" else schedule_edit.run
                     if args.execute is None:
-                        result = schedule_edit.run(api, args)
+                        result = run(api, args)
                     else:
-                        result = execute_once(api, args, [], lambda frozen: schedule_edit.run(api, frozen))
+                        result = execute_once(api, args, [], lambda frozen: run(api, frozen))
                 elif args.command in writes.COMMANDS or args.command == "bug-resolve":
                     if getattr(args, "execute", False):
                         result = execute_once(api, args, writes.intent_files(args), lambda frozen: dispatch_write(api, frozen))

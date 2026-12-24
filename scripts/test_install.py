@@ -14,9 +14,6 @@ from urllib.parse import quote, unquote
 from check import LINK, strip_code
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.dont_write_bytecode = True
-sys.path.insert(0, str(ROOT / "hooks"))
-from lib import LOOP_LIMIT  # noqa: E402
 
 
 def installer_repo(home):
@@ -27,6 +24,25 @@ def installer_repo(home):
     for name in ("skills", "lint"):
         (repo / name).symlink_to(ROOT / name)
     return repo
+
+
+def mock_prettier(directory):
+    source = directory / "index.js"
+    source.touch()
+    (directory / "package.json").write_text("{}")
+    prettier = directory / "node_modules/.bin/prettier"
+    prettier.parent.mkdir(parents=True)
+    prettier.write_text('#!/bin/sh\necho formatted >> "$4"\n')
+    prettier.chmod(0o700)
+    return source
+
+
+def run_grouped_edit(directory, env, hooks, **fields):
+    payload = dict(fields, hook_event_name="PostToolUse", session_id="edited", cwd=str(directory))
+    command = hooks["PostToolUse"][0]["hooks"][0]["command"]
+    result = subprocess.run(shlex.split(command), input=json.dumps(payload), cwd=directory,
+                            env=env, capture_output=True, text=True, check=True)
+    return json.loads(result.stdout)
 
 
 class InstallerTest(unittest.TestCase):
@@ -225,13 +241,16 @@ class InstallerTest(unittest.TestCase):
                 event = "stop" if client == "cursor" else "Stop"
                 foreign = {"type": "command", "command": f"/my-hooks/{client}-lint.py"}
                 if client == "cursor":
-                    entries = [foreign, {"command": "./hooks/rule-lint.py"}]
+                    entries = [foreign, {"command": "./hooks/rule-lint.py"}, {"command": "./hooks/cursor-lint.py"}]
+                    edit = {"afterFileEdit": [{"command": "./hooks/rule-format.py"}]}
                 else:
                     old = {"type": "command", "command": str(directory / "hooks/codex-lint.py")}
-                    entries = [{"hooks": [foreign, old]}]
+                    entries = [{"matcher": "custom", "hooks": [foreign, old]},
+                               {"hooks": [{**old, "command": shlex.quote(old["command"])}]}]
+                    edit = {}
                     (directory / "AGENTS.md").write_text("# My rules\n")
                 settings = directory / "hooks.json"
-                settings.write_text(json.dumps({"custom": "keep", "hooks": {event: entries}}))
+                settings.write_text(json.dumps({"custom": "keep", "hooks": {event: entries, **edit}}))
                 self.install(client)
                 installed = settings.read_bytes()
                 self.install(client)
@@ -240,8 +259,9 @@ class InstallerTest(unittest.TestCase):
                 self.assertEqual(config["custom"], "keep")
                 groups = config["hooks"][event]
                 if client == "cursor":
-                    self.assertEqual(groups, [foreign, {"command": "./hooks/cursor-lint.py",
-                                                       "timeout": 180, "loop_limit": 3}])
+                    self.assertEqual(groups, [foreign])
+                    self.assertEqual(config["hooks"]["afterFileEdit"],
+                                     [{"command": "./hooks/cursor-format.py", "timeout": 30}])
                     rules = directory / "rules"
                     index = (rules / "general.mdc").read_text()
                     topic = self.repo / "rules/style-web-engineering.mdc"
@@ -254,10 +274,12 @@ class InstallerTest(unittest.TestCase):
                     self.assertIn(f"]({quote(str(business))})", index)
                     self.assertEqual((rules / business.name).read_bytes(), business.read_bytes())
                 else:
-                    self.assertEqual(len(groups), 2)
-                    self.assertEqual(groups[0], {"hooks": [foreign]})
-                    self.assertEqual(shlex.split(groups[1]["hooks"][0]["command"]),
-                                     [str(directory / "hooks/codex-lint.py")])
+                    self.assertEqual(groups, [{"matcher": "custom", "hooks": [foreign]}])
+                    group, = config["hooks"]["PostToolUse"]
+                    self.assertEqual(group["matcher"], "apply_patch|Edit|Write|Bash")
+                    command, = group["hooks"]
+                    self.assertEqual(command["statusMessage"], "格式化刚修改的文件")
+                    self.assertEqual(shlex.split(command["command"]), [str(directory / "hooks/codex-format.py")])
                     rules = (directory / "AGENTS.md").read_text()
                     self.assertTrue(rules.startswith("# My rules\n"))
                     self.assertIn("始终用中文沟通", rules)
@@ -268,6 +290,41 @@ class InstallerTest(unittest.TestCase):
                         self.assertIn(f"]({local}) | [远程版本]({remote})", rules)
                     topic = self.repo / "rules/style-web-engineering.mdc"
                     self.assertIn(f"]({quote(str(topic))}#security)", rules)
+
+    def test_retire_lint_links_only_after_valid_config_and_only_for_repository_targets(self):
+        for client in ("cursor", "codex", "claude", "deepseek"):
+            with self.subTest(client=client):
+                directory = self.directory / (".dsh" if client == "deepseek" else f".{client}")
+                hook_dir = directory / "hooks"
+                hook_dir.mkdir(parents=True)
+                link = hook_dir / f"{client}-lint.py"
+                link.symlink_to(self.repo / "hooks" / client / "lint.py")
+                settings = directory / ("settings.json" if client == "claude" else "hooks.json")
+                if client == "cursor":
+                    legacy = hook_dir / "rule-lint.py"
+                    legacy.symlink_to(self.repo / "hooks/rule-lint.py")
+                    event, groups = "stop", [{"command": "./hooks/cursor-lint.py"}]
+                else:
+                    command = shlex.join([str(link)] if client == "codex" else ["python3", str(link)])
+                    event, groups = "Stop", [{"hooks": [{"type": "command", "command": command}]}]
+                settings.write_text(json.dumps({"hooks": {event: "invalid"}}))
+                self.assertNotEqual(self.install(client, check=False).returncode, 0)
+                self.assertTrue(link.is_symlink())
+
+                settings.write_text(json.dumps({"hooks": {event: groups}}))
+                self.install(client)
+                installed = settings.read_bytes()
+                self.assertNotIn(event, json.loads(installed)["hooks"])
+                self.assertFalse(os.path.lexists(link))
+                if client == "cursor":
+                    self.assertFalse(os.path.lexists(legacy))
+                    legacy.symlink_to(self.directory / "personal/rule-lint.py")
+                link.write_text("personal")
+                self.install(client)
+                self.assertEqual(settings.read_bytes(), installed)
+                self.assertEqual(link.read_text(), "personal")
+                if client == "cursor":
+                    self.assertEqual(legacy.readlink(), self.directory / "personal/rule-lint.py")
 
     def test_cursor_upgrade_removes_only_retired_repository_links(self):
         rules = self.directory / ".cursor/rules"
@@ -286,40 +343,28 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual(personal.read_text(), "My rule")
         self.assertTrue((rules / "other.mdc").is_symlink())
 
-    def test_cursor_and_codex_edit_hooks_respect_their_stop_policy(self):
-        source = self.directory / "main.js"
-        source.touch()
-        (self.directory / "package.json").write_text("{}")
-        prettier = self.directory / "node_modules/.bin/prettier"
-        prettier.parent.mkdir(parents=True)
-        prettier.write_text('#!/bin/sh\necho formatted >> "$4"\n')
-        prettier.chmod(0o700)
+    def test_cursor_and_codex_format_on_edit_without_session_state(self):
+        source = mock_prettier(self.directory)
         state = self.directory / "zhuud-rule-hooks"
 
         for client in ("cursor", "codex"):
             directory = self.directory / f".{client}"
             self.install(client)
             hooks = json.loads((directory / "hooks.json").read_text())["hooks"]
+            self.assertFalse(os.path.lexists(directory / "hooks" / f"{client}-lint.py"))
             if client == "cursor":
+                self.assertEqual(set(hooks), {"afterFileEdit"})
                 payload = {"conversation_id": "example", "file_path": source.name,
                            "workspace_roots": [str(self.directory)]}
                 command = hooks["afterFileEdit"][0]["command"]
             else:
+                self.assertEqual(set(hooks), {"PostToolUse"})
                 payload = {"session_id": "example", "tool_input": {"file_path": source.name},
                            "cwd": str(self.directory)}
                 command = hooks["PostToolUse"][0]["hooks"][0]["command"]
             subprocess.run(shlex.split(command), input=json.dumps(payload), env=self.env,
                            cwd=directory, text=True, check=True, capture_output=True)
-            if client == "cursor":
-                self.assertFalse(state.exists())
-            else:
-                recorded, = state.glob("*.txt")
-                self.assertEqual(recorded.read_text().strip(), str(source))
-                stop = hooks["Stop"][0]["hooks"][0]["command"]
-                result = subprocess.run(shlex.split(stop), input=json.dumps(payload), env=self.env,
-                                        cwd=directory, text=True, check=True, capture_output=True)
-                self.assertEqual(json.loads(result.stdout), {})
-                self.assertFalse(recorded.exists())
+            self.assertFalse(state.exists())
         self.assertEqual(source.read_text().splitlines(), ["formatted", "formatted"])
 
 
@@ -351,7 +396,7 @@ class ClaudeInstallTest(unittest.TestCase):
         self.assertEqual(config["language"], "chinese")
         self.assertEqual(config["hooks"]["PostToolUse"][0], group)
         self.assertEqual(len(config["hooks"]["PostToolUse"]), 2)
-        self.assertEqual(len(config["hooks"]["Stop"]), 1)
+        self.assertNotIn("Stop", config["hooks"])
         rules = self.config / "rules"
         index = (rules / "general.md").read_text()
         self.assertNotIn("paths:", index)
@@ -379,7 +424,7 @@ class ClaudeInstallTest(unittest.TestCase):
             self.assertEqual(quote(str(shared / source.name)) in index, declared)
         self.assertFalse((self.config / "skills").exists())
 
-    def test_upgrade_registers_separate_format_and_lint_hooks(self):
+    def test_upgrade_replaces_legacy_check_and_lint_with_format_only(self):
         old_support = self.config / "hooks/zhuud-rule"
         old_support.mkdir(parents=True)
         (old_support / "lib.py").symlink_to(self.repo / "hooks/lib.py")
@@ -391,7 +436,8 @@ class ClaudeInstallTest(unittest.TestCase):
             "PostToolUse": [{"matcher": "Edit|Write", "hooks": [
                 legacy, {"type": "command", "command": shlex.join(["python3", str(hook_dir / "format.py")])},
                 custom]}],
-            "Stop": [{"hooks": [{"type": "command", "command": shlex.join(["python3", str(hook_dir / "lint.py")])}]}],
+            "Stop": [{"hooks": [legacy]}, {"matcher": "custom", "hooks": [custom,
+                {"type": "command", "command": shlex.join(["python3", str(hook_dir / "lint.py")])}]}],
         }}))
         self.install()
         self.assertFalse(old_support.exists())
@@ -399,10 +445,9 @@ class ClaudeInstallTest(unittest.TestCase):
         hooks = json.loads(self.settings.read_text())["hooks"]
         self.assertEqual(hooks["PostToolUse"][0], {"matcher": "Edit|Write", "hooks": [custom]})
         self.assertEqual(len(hooks["PostToolUse"]), 2)
-        self.assertEqual(len(hooks["Stop"]), 1)
-        for event, filename in (("PostToolUse", "format.py"), ("Stop", "lint.py")):
-            command, = hooks[event][-1]["hooks"]
-            self.assertEqual(shlex.split(command["command"]), ["python3", str(self.config / "hooks" / ("claude-" + filename))])
+        self.assertEqual(hooks["Stop"], [{"matcher": "custom", "hooks": [custom]}])
+        command, = hooks["PostToolUse"][-1]["hooks"]
+        self.assertEqual(shlex.split(command["command"]), ["python3", str(self.config / "hooks/claude-format.py")])
 
     def test_upgrade_replaces_chinese_rules_and_retains_personal_files(self):
         rules = self.config / "rules/zhuud-rule"
@@ -454,7 +499,7 @@ class ClaudeInstallTest(unittest.TestCase):
         self.assertNotEqual(self.install(check=False).returncode, 0)
         self.assertEqual(self.settings.read_text(), "{")
 
-    def test_edit_and_stop_hooks(self):
+    def test_copied_hooks_only_format_on_edit(self):
         self.install()
         # 模拟不支持软链时安装的平铺副本，通过 settings.json 中的真实入口运行。
         hook_dir = self.config / "hooks"
@@ -464,33 +509,13 @@ class ClaudeInstallTest(unittest.TestCase):
                 hook.unlink()
                 hook.write_bytes(content)
         hooks = json.loads(self.settings.read_text())["hooks"]
-        source = self.directory / "index.js"
-        source.touch()
-        (self.directory / "package.json").write_text("{}")
-        tools = self.directory / "node_modules/.bin"
-        tools.mkdir(parents=True)
-        prettier = tools / "prettier"
-        prettier.write_text('#!/bin/sh\necho formatted > "$4"\n')
-        prettier.chmod(0o700)
-        eslint = tools / "eslint"
-        report = [{"filePath": str(source), "messages": [{"severity": 2, "message": "fixture lint"}]}]
-        eslint.write_text("#!/bin/sh\necho " + shlex.quote(json.dumps(report)) + "\n")
-        eslint.chmod(0o700)
-
-        def run_hook(event, session_id, **fields):
-            payload = dict(fields, hook_event_name=event, session_id=session_id, cwd=str(self.directory))
-            command = hooks[event][0]["hooks"][0]["command"]
-            result = subprocess.run(shlex.split(command), input=json.dumps(payload), cwd=self.directory,
-                                    env=self.env, capture_output=True, text=True, check=True)
-            return json.loads(result.stdout)
-
-        self.assertEqual(run_hook("PostToolUse", "edited", tool_input={"file_path": str(source)}), {})
+        self.assertEqual(set(hooks), {"PostToolUse"})
+        self.assertFalse(os.path.lexists(hook_dir / "claude-lint.py"))
+        source = mock_prettier(self.directory)
+        result = run_grouped_edit(self.directory, self.env, hooks, tool_input={"file_path": str(source)})
+        self.assertEqual(result, {})
         self.assertEqual(source.read_text().strip(), "formatted")
-        self.assertEqual(run_hook("Stop", "unrelated"), {})
-        blocked = run_hook("Stop", "edited", stop_hook_active=False)
-        self.assertEqual(blocked["decision"], "block")
-        self.assertIn("fixture lint", blocked["reason"])
-        self.assertEqual(run_hook("Stop", "edited", stop_hook_active=True), {})
+        self.assertFalse((self.directory / "zhuud-rule-hooks").exists())
         self.assertFalse(any(path.is_dir() for path in hook_dir.iterdir()))
 
 
@@ -575,8 +600,7 @@ class DeepSeekInstallTest(unittest.TestCase):
         self.assertEqual(edited["timeout"], 30)
         self.assertEqual(shlex.split(edited["command"])[1], str(hook_dir / "deepseek-format.py"))
         self.assertTrue(Path(shlex.split(edited["command"])[0]).is_file())
-        stopped, = config["hooks"]["Stop"][0]["hooks"]
-        self.assertEqual(shlex.split(stopped["command"])[1], str(hook_dir / "deepseek-lint.py"))
+        self.assertNotIn("Stop", config["hooks"])
         self.assertEqual((hook_dir / "lib.py").read_bytes(), (ROOT / "hooks/lib.py").read_bytes())
         for source in (ROOT / "skills").glob("*/SKILL.md"):
             shared = self.directory / ".agents/skills" / source.parent.name
@@ -596,6 +620,32 @@ class DeepSeekInstallTest(unittest.TestCase):
         bridge = self.row(profile, "hooks-bridge")
         self.assertIn("name: '@deepseek-ai/dsh-hooks-claude-code'", bridge)
         self.assertIn(f"configPath: {json.dumps(str(self.hooks.resolve()))}", bridge)
+
+    def test_upgrade_matches_only_direct_python_invocations_of_managed_scripts(self):
+        self.hooks.parent.mkdir(parents=True)
+        hook_dir = self.hooks.parent / "hooks"
+        old_python = "/old Python/bin/python3.11"
+
+        def command(*args):
+            return {"type": "command", "command": shlex.join([str(arg) for arg in args])}
+
+        lint = hook_dir / "deepseek-lint.py"
+        foreign = [command(old_python, self.directory / "my-hooks/deepseek-lint.py"),
+                   command(old_python, lint, "--custom"), command("/usr/bin/other", lint),
+                   {"type": "command", "command": "echo '"}]
+        other = {"hooks": [command("echo", "keep")]}
+        self.hooks.write_text(json.dumps({"hooks": {
+            "PostToolUse": [{"hooks": [command(old_python, hook_dir / "deepseek-format.py")]}],
+            "Stop": [{"matcher": "custom", "hooks": [command(old_python, lint), *foreign]},
+                     {"hooks": [command("python3", lint)]}, other],
+        }}))
+        self.install()
+        first = self.hooks.read_bytes()
+        self.install()
+        self.assertEqual(self.hooks.read_bytes(), first)
+        hooks = json.loads(first)["hooks"]
+        self.assertEqual(hooks["Stop"], [{"matcher": "custom", "hooks": foreign}, other])
+        self.assertEqual(len(hooks["PostToolUse"]), 1)
 
     def test_bridge_patch_preserves_settings_and_neighbor_rows(self):
         self.profile.parent.mkdir(parents=True)
@@ -723,40 +773,17 @@ class DeepSeekInstallTest(unittest.TestCase):
         self.assertFalse(self.profile.exists())
         self.assertFalse((self.directory / ".agents").exists())
 
-    def test_edit_and_stop_hooks(self):
+    def test_apply_patch_only_formats_on_edit(self):
         self.install()
         hooks = json.loads(self.hooks.read_text())["hooks"]
-        source = self.directory / "index.js"
-        source.touch()
-        (self.directory / "package.json").write_text("{}")
-        tools = self.directory / "node_modules/.bin"
-        tools.mkdir(parents=True)
-        prettier = tools / "prettier"
-        prettier.write_text('#!/bin/sh\necho formatted > "$4"\n')
-        prettier.chmod(0o700)
-        eslint = tools / "eslint"
-        report = [{"filePath": str(source), "messages": [{"severity": 2, "message": "fixture lint"}]}]
-        eslint.write_text("#!/bin/sh\necho " + shlex.quote(json.dumps(report)) + "\n")
-        eslint.chmod(0o700)
-
-        def run_hook(event, session_id, **fields):
-            payload = dict(fields, hook_event_name=event, session_id=session_id, cwd=str(self.directory))
-            command = hooks[event][-1]["hooks"][0]["command"]
-            result = subprocess.run(shlex.split(command), input=json.dumps(payload), cwd=self.directory,
-                                    env=self.env, capture_output=True, text=True, check=True)
-            return json.loads(result.stdout)
-
-        # DSH 的 apply_patch 把补丁文本放在 input 里，Stop 载荷的 stop_hook_active 恒为 false。
+        self.assertEqual(set(hooks), {"PostToolUse"})
+        self.assertFalse(os.path.lexists(self.hooks.parent / "hooks/deepseek-lint.py"))
+        source = mock_prettier(self.directory)
         patch = f"*** Begin Patch\n*** Update File: {source}\n@@\n-old\n+new\n*** End Patch"
-        self.assertEqual(run_hook("PostToolUse", "edited", tool_name="apply_patch",
-                                  tool_input={"input": patch}), {})
+        result = run_grouped_edit(self.directory, self.env, hooks, tool_name="apply_patch", tool_input={"input": patch})
+        self.assertEqual(result, {})
         self.assertEqual(source.read_text().strip(), "formatted")
-        self.assertEqual(run_hook("Stop", "unrelated"), {})
-        for _ in range(LOOP_LIMIT):
-            blocked = run_hook("Stop", "edited")
-            self.assertEqual(blocked["decision"], "block")
-            self.assertIn("fixture lint", blocked["reason"])
-        self.assertEqual(run_hook("Stop", "edited"), {})
+        self.assertFalse((self.directory / "zhuud-rule-hooks").exists())
 
 
 if __name__ == "__main__":

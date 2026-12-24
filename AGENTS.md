@@ -9,7 +9,7 @@
 | 入口 | `rules/general.mdc`、`rules/en/general.mdc` | `alwaysApply: true`；Claude Code 将英文入口生成为无 `paths` 的规则，Codex 将中文入口写入 `AGENTS.md` | ≤ 120 行 |
 | 风格 | `rules/*.mdc` 与 `rules/en/` 下的同名译文 | Go 规则匹配 `.go` 文件，前端测试按测试文件匹配。Web 工程专题通过描述或入口索引选用 | 前端拆分模块目标 ≤ 100 行，其他核心 ≤ 200 行，专题 ≤ 100 行，硬上限 500 |
 | 流程 | `skills/<name>/SKILL.md`，细则放同目录 `reference.md` | Skill，按描述或名称调用 | `SKILL.md` ≤ 500 行 |
-| 强制 | `lint/`、`hooks/lib.py`、`hooks/cursor/`、`hooks/codex/`、`hooks/claude/`、`hooks/deepseek/` | lint 配置供项目使用；Cursor、Codex、Claude Code、DeepSeek Harness 共用同一套格式化和 lint，只是事件适配不同 | — |
+| 强制 | `lint/`、`hooks/lib.py`、`hooks/cursor/`、`hooks/codex/`、`hooks/claude/`、`hooks/deepseek/` | lint 配置供项目使用；Cursor、Codex、Claude Code、DeepSeek Harness 只在编辑后执行格式化，完整 lint 由业务项目在提交前和 CI 调用 `scripts/lint.py` | — |
 | 工具 | `scripts/` | `install.sh` 安装规则、Skill、Hook 和可选 MCP。`check.py` 校验仓库，两者共用 `rule_source.py` 解析规则头部。`test_install.py` 通过安装命令测试四个客户端 | — |
 
 依赖方向：风格规则依赖入口，入口通过模块索引指向它们。Skill 依赖入口的澄清、风险与交付约定，按 description 调用，不写入模块索引。风格规则之间只单向引用：专题与测试规则依赖所属语言的核心规则，核心规则只在开头列出它们。

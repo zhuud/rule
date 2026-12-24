@@ -266,7 +266,7 @@ def run(api, args):
         if result['plan_hash'] != args.execute:
             raise PMError('PLAN_CHANGED', '当前计划与已确认预览不同；重新预览，不写入')
         if type(writable) not in (bool, int, str) or writable not in (True, 1, '1'):
-            raise PMError('PM_REJECTED', '需求的「是否可排期」不是「是」；先在 PM 打开排期再执行')
+            raise PMError('PM_REJECTED', '需求的「是否可排期」不是「是」；请先预览 schedule-enter --issue <需求>')
     except (PMError, OSError, UnicodeError) as exc:
         code, message = (exc.code, str(exc)) if isinstance(exc, PMError) else ('INVALID_INPUT', '无法读取 UTF-8 排期文件')
         details = exc.details if isinstance(exc, PMError) else {}

@@ -28,6 +28,7 @@ def register(subparsers):
     image.add_argument("--workorder-template", type=int, default=0, help="instance-targets 给出的审批模板 ID")
     image.add_argument("--provider", action="append", default=[], help="模板变量 name=value，可重复")
     image.add_argument("--pm-issue", action="append", default=[], help="过审 PM 内部 ID，可重复")
+    image.add_argument("--cron-timeout-seconds", type=int, help="仅同镜像单测试 CronJob：调整执行超时并设失败重试 0，会部署")
     image.add_argument("--remark", required=True)
     write_flags(image)
 
@@ -127,6 +128,32 @@ def _choose(snap, selection, image):
     return plan, reasons
 
 
+def _cron_limits(snap, timeout, image, container):
+    """仅在同镜像测试 Cron 升级时调整两个作业参数，绑定完整目标摘要。"""
+    from .instance_create import _field, _pod
+    target = snap["target"]
+    if (target["environment"] != "test" or target["cluster"] != "test" or target["workload"] != "CronJob"
+            or not 0 < timeout < 2**63 or snap["images"].get(container) != image["image"]):
+        raise WharfError("INVALID_INPUT", "仅支持单个同镜像测试 CronJob 的参数升级")
+    raw = snap["yaml"]
+    spec, job, pod, app = _pod(raw, "CronJob")
+    if (pod.get("restartPolicy") != "Never" or app.get("name") != container
+            or app.get("imageID") != image["id"] or spec.get("suspend") is not False):
+        raise WharfError("INVALID_INPUT", "容器、重启策略、镜像或暂停状态不符合要求")
+    lines = raw.split("\n")
+    parent = _field(lines, _field(lines, _field(lines, -1, "spec"), "jobTemplate"), "spec")
+    changes = {"schedule": spec["schedule"], "source_hash": snapshot_id(raw)}
+    for key, value in (("activeDeadlineSeconds", timeout), ("backoffLimit", 0)):
+        changes[key] = {"before": job.get(key), "after": value}
+        _field(lines, parent, key, str(value), insert=True)
+        job[key] = value
+    updated = "\n".join(lines)
+    if updated == raw or _pod(updated, "CronJob")[0] != spec:
+        raise WharfError("INVALID_INPUT", "无变化或出现预期外的字段变化")
+    snap["yaml"] = updated
+    return dict(changes, configuration_hash=snapshot_id(updated))
+
+
 def image_plan(api, args, application=None):
     git, business, app = application_source(args) if application is None else (None, application["business"], application["app"])
     resolved = resolve_application(api, git, business, app)
@@ -141,6 +168,11 @@ def image_plan(api, args, application=None):
         if len(found) != 1:
             raise WharfError("WHARF_IMAGE_DEPLOY_PREFLIGHT", "显式选择的部署实例缺失")
         chosen, reasons = _choose(found[0], selection, image)
+        timeout = getattr(args, "cron_timeout_seconds", None)
+        if timeout is not None:
+            if args.env != "test" or len(args.instance) != 1:
+                raise WharfError("INVALID_INPUT", "仅允许单个 test 实例")
+            chosen["cron_limits"] = _cron_limits(found[0], timeout, image, chosen["container"])
         plan["targets"].append(chosen)
         plan["reasons"].extend(reasons)
         snaps.append(found[0])

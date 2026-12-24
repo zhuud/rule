@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Codex PostToolUse：格式化本次补丁或重定向写入的文件，并记入本次会话的检查清单。"""
+"""Codex PostToolUse：格式化本次补丁或重定向写入的文件。"""
 
 import contextlib
 import json

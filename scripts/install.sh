@@ -48,15 +48,12 @@ CLIENTS = {
                  "executable": False},
 }
 
-# 编辑事件和停止事件：事件名、动作、超时秒数、编辑事件的 matcher（停止事件没有 matcher）。
-HOOK_EVENTS = {
-    "claude": (("PostToolUse", "format", 30, "Edit|Write"), ("Stop", "lint", 180, None)),
-    "codex": (("PostToolUse", "format", 30, "apply_patch|Edit|Write|Bash"), ("Stop", "lint", 180, None)),
+EDIT_MATCHERS = {
+    "claude": "Edit|Write",
+    "codex": "apply_patch|Edit|Write|Bash",
     # DSH 的工具名来自 tools/post-execute，run_code 里的嵌套调用同样按内层工具名触发。
-    "deepseek": (("PostToolUse", "format", 30, "str_replace_editor|write|edit|apply_patch|bash"),
-                 ("Stop", "lint", 180, None)),
+    "deepseek": "str_replace_editor|write|edit|apply_patch|bash",
 }
-HOOK_STATUS = {("codex", "format"): "格式化刚修改的文件", ("codex", "lint"): "检查本次修改"}
 
 
 def usage():
@@ -257,50 +254,62 @@ def hook_command(client, directory, action):
     return shlex.join([sys.executable if client == "deepseek" else "python3", str(script)])
 
 
-def owned_commands(client, directory, action):
+def owned_command(client, directory, action, item):
     """本仓库写入过的命令，重装时先替换掉，避免重复注册。"""
-    script = directory / "hooks" / f"{client}-{action}.py"
+    command = item.get("command")
+    if item.get("type", "command") != "command" or not isinstance(command, str):
+        return False
+    if command == hook_command(client, directory, action):
+        return True
+    script = str(directory / "hooks" / f"{client}-{action}.py")
     if client == "codex":
-        return {shlex.quote(str(script)), str(script)}
+        return command == script
     if client == "claude":
         legacy = directory / "zhuud-rule/hooks/claude"
-        return {shlex.join(["python3", str(script)]),
-                shlex.join(["python3", str(legacy / f"{action}.py")]),
-                shlex.join(["python3", str(legacy / "check.py")])}
-    return {hook_command(client, directory, action), shlex.join(["python3", str(script)])}
+        return command in {shlex.join(["python3", str(legacy / name)]) for name in (f"{action}.py", "check.py")}
+    # DSH 重装时 Python 版本或安装位置可能已变，只匹配解释器和本端脚本两个参数。
+    try:
+        args = shlex.split(command)
+    except ValueError:
+        return False
+    if len(args) != 2 or args[1] != script:
+        return False
+    if args[0] == "python3":
+        return True
+    python = Path(args[0])
+    return python.is_absolute() and bool(re.fullmatch(r"python(?:3(?:[.][0-9]+)?t?)?", python.name, re.I))
 
 
 def merge_cursor_hooks(client, directory, config):
     hooks = config.setdefault("hooks", {})
     config.setdefault("version", 1)
-    for event, action, timeout in (("afterFileEdit", "format", 30), ("stop", "lint", 180)):
-        command = f"./hooks/cursor-{action}.py"
-        owned = {command, f"./hooks/rule-{action}.py"}
-        entry = {"command": command, "timeout": timeout}
-        if event == "stop":
-            entry["loop_limit"] = 3
-        hooks[event] = [item for item in hook_entries(hooks, event) if item.get("command") not in owned] + [entry]
+    for event, action in (("afterFileEdit", "format"), ("stop", "lint")):
+        owned = (f"./hooks/cursor-{action}.py", f"./hooks/rule-{action}.py")
+        hooks[event] = [item for item in hook_entries(hooks, event) if item.get("command") not in owned]
+    hooks["afterFileEdit"].append({"command": "./hooks/cursor-format.py", "timeout": 30})
+    if not hooks["stop"]:
+        del hooks["stop"]
 
 
 def merge_group_hooks(client, directory, config):
     """Claude Code、Codex 和 DSH 桥接插件共用的 matcher 分组格式。"""
     hooks = config.setdefault("hooks", {})
-    for event, action, timeout, matcher in HOOK_EVENTS[client]:
-        owned = owned_commands(client, directory, action)
+    for event, action in (("PostToolUse", "format"), ("Stop", "lint")):
         groups = []
         for group in hook_entries(hooks, event):
             original = hook_entries(group, "hooks")
-            entries = [item for item in original if item.get("command") not in owned]
-            if entries or not original:
+            entries = [item for item in original if not owned_command(client, directory, action, item)]
+            if not original:
+                groups.append(group)
+            elif entries:
                 groups.append({**group, "hooks": entries})
-        entry = {"type": "command", "command": hook_command(client, directory, action), "timeout": timeout}
-        status = HOOK_STATUS.get((client, action))
-        if status:
-            entry["statusMessage"] = status
-        group = {"hooks": [entry]}
-        if matcher:
-            group["matcher"] = matcher
-        hooks[event] = groups + [group]
+        hooks[event] = groups
+    entry = {"type": "command", "command": hook_command(client, directory, "format"), "timeout": 30}
+    if client == "codex":
+        entry["statusMessage"] = "格式化刚修改的文件"
+    hooks["PostToolUse"].append({"hooks": [entry], "matcher": EDIT_MATCHERS[client]})
+    if not hooks["Stop"]:
+        del hooks["Stop"]
 
 
 HOOK_MERGERS = {"cursor": merge_cursor_hooks, "claude": merge_group_hooks,
@@ -517,6 +526,16 @@ def cleanup_claude_skills(directory):
         old_skills.rmdir()
 
 
+def cleanup_lint_links(client, hook_dir):
+    sources = {f"{client}-lint.py": ROOT / "hooks" / client / "lint.py"}
+    if client == "cursor":
+        sources["rule-lint.py"] = ROOT / "hooks/rule-lint.py"
+    for name, source in sources.items():
+        path = hook_dir / name
+        if path.is_symlink() and path.readlink() == source:
+            path.unlink()
+
+
 def cleanup_claude_hooks(directory, hook_dir):
     old_support = hook_dir / "zhuud-rule"
     if old_support.is_dir() and not old_support.is_symlink():
@@ -580,11 +599,10 @@ def install(client):
     sync_path(ROOT / "hooks/lib.py", hook_dir / "lib.py")
     if not (hook_dir / "lib.py").is_symlink():
         sync_path(ROOT / "lint/golangci.yml", hook_dir / "zhuud-rule-golangci.yml")
-    for action in ("format", "lint"):
-        target = hook_dir / f"{client}-{action}.py"
-        sync_path(ROOT / "hooks" / client / f"{action}.py", target)
-        if spec["executable"] and not os.access(target, os.X_OK):
-            target.chmod(target.stat().st_mode | 0o111)
+    target = hook_dir / f"{client}-format.py"
+    sync_path(ROOT / "hooks" / client / "format.py", target)
+    if spec["executable"] and not os.access(target, os.X_OK):
+        target.chmod(target.stat().st_mode | 0o111)
 
     for skill in sorted((ROOT / "skills").iterdir()):
         if not skill.name.startswith(".") and (skill / "SKILL.md").is_file():
@@ -598,6 +616,7 @@ def install(client):
     if profile is not None:
         # 放在 Hook 命令和配置就绪之后，避免 DSH 热加载时读到缺失的文件。
         mcp_path, notice = commit_deepseek_profile(profile)
+    cleanup_lint_links(client, hook_dir)
     if spec.get("legacy"):
         cleanup_claude_hooks(directory, hook_dir)
 

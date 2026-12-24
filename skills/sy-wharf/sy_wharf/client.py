@@ -16,7 +16,7 @@ READ = frozenset(("/api/user/profile", "/api/dev/app/list", "/api/dev/instance/l
                   "/api/dev/instance/info", "/api/dev/instance/pods", "/api/workorder/approval/info",
                   "/api/workorder/approval/listTodo"))
 LOGS = frozenset(("/api/dev/build/log/follow",))
-WRITE = frozenset(("/api/dev/build/create", "/api/dev/image/deploy", "/api/dev/instance/deploy",
+WRITE = frozenset(("/api/dev/instance/create", "/api/dev/build/create", "/api/dev/image/deploy", "/api/dev/instance/deploy",
                    "/api/workorder/approval/approve"))
 TERMINAL = "/api/webshell/pod"
 ORIGIN = "https://wharf.sy.soyoung.com"

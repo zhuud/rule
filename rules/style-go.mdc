@@ -12,8 +12,9 @@ alwaysApply: false
 
 ## 1. 工具与版本（TOOL）
 
-- `TOOL-01 MUST`〔lint〕交付前在受影响的包上确认：`golangci-lint fmt --diff` 无输出，`golangci-lint run`、`go vet`、`go test` 通过；改动涉及并发时 `go test` 加 `-race`。
-- `TOOL-02 MUST` 新写的代码用 `go.mod` 的 `go` 版本已提供的现行写法，不写下表左列的旧写法；工具链为 Go 1.26+ 时用 `go fix -diff <包>` 自查，新代码不应出现改写建议。
+- 日常验证按通用规则第 6 节执行，不把 `gofmt -w` 或 `go build` 当作编辑收尾步骤。需要针对性测试时，限定 `go test` 的包和用例。
+- `TOOL-01 MUST`〔lint〕提交前和 CI 的 Go 检查要求 `golangci-lint fmt --diff` 无输出，`golangci-lint run`、`go vet`、`go test` 通过；并发改动的测试加 `-race`。
+- `TOOL-02 MUST` 新写的代码用 `go.mod` 的 `go` 版本已提供的现行写法，不写下表左列的旧写法；Go 1.26+ 在提交前或 CI 用 `go fix -diff <包>` 检查，新代码不应出现改写建议。
 
 | 旧写法 | 现行写法 | 起始版本 |
 |---|---|---|
